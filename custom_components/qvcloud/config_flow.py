@@ -37,6 +37,9 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_DEVICE_PIN,
+    CONF_ENABLE_GATE_BUTTON,
+    CONF_GATE_CHANNEL,
+    CONF_GATE_LOCK_NUMBER,
     CONF_HOST,
     CONF_PORT,
     CONF_STREAM_KEY,
@@ -47,6 +50,8 @@ from .const import (
     DEFAULT_CHANNEL,
     DEFAULT_CLOUD_AUTH_URL,
     DEFAULT_DEVICE_NAME,
+    DEFAULT_GATE_CHANNEL,
+    DEFAULT_GATE_LOCK_NUMBER,
     DEFAULT_PORT,
     DEFAULT_STREAM_QUALITY,
     DOMAIN,
@@ -227,22 +232,54 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            if user_input.get(CONF_ENABLE_GATE_BUTTON) and not user_input.get(
+                CONF_DEVICE_PIN
+            ):
+                errors["base"] = "gate_button_needs_pin"
+            else:
+                return self.async_create_entry(title="", data=user_input)
 
-        current = self._config_entry.data
+        current_data = self._config_entry.data
+        current_options = self._config_entry.options
         schema = vol.Schema(
             {
                 vol.Required(
-                    CONF_CHANNEL, default=current.get(CONF_CHANNEL, DEFAULT_CHANNEL)
+                    CONF_CHANNEL,
+                    default=current_data.get(CONF_CHANNEL, DEFAULT_CHANNEL),
                 ): int,
                 vol.Required(
                     CONF_STREAM_QUALITY,
-                    default=current.get(CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY),
+                    default=current_data.get(
+                        CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY
+                    ),
                 ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
+                vol.Required(
+                    CONF_ENABLE_GATE_BUTTON,
+                    default=current_options.get(CONF_ENABLE_GATE_BUTTON, False),
+                ): bool,
+                vol.Optional(
+                    CONF_DEVICE_PIN,
+                    default=current_options.get(CONF_DEVICE_PIN, ""),
+                ): str,
+                vol.Required(
+                    CONF_GATE_CHANNEL,
+                    default=current_options.get(
+                        CONF_GATE_CHANNEL, DEFAULT_GATE_CHANNEL
+                    ),
+                ): int,
+                vol.Required(
+                    CONF_GATE_LOCK_NUMBER,
+                    default=current_options.get(
+                        CONF_GATE_LOCK_NUMBER, DEFAULT_GATE_LOCK_NUMBER
+                    ),
+                ): int,
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(
+            step_id="init", data_schema=schema, errors=errors
+        )
 
 
 def _register_device(data: dict) -> dict[str, str]:

@@ -56,11 +56,19 @@
   "options": {
     "step": {
       "init": {
+        "description": "Przycisk furtki (opcjonalny): potwierdzony fizycznie tylko na jednym monitorze VIDOS M11W-X (kanał 1, zamek 1). Włączenie na innym urządzeniu lub kanale jest niepotwierdzone i może nie zadziałać albo zadziałać nieprzewidywalnie. Włączenie zapisuje PIN administratora urządzenia w Home Assistant, potrzebny przy każdym wywołaniu.",
         "data": {
           "channel": "Kanał",
-          "stream_quality": "Jakość strumienia"
+          "stream_quality": "Jakość strumienia",
+          "enable_gate_button": "Włącz przycisk otwierania furtki/zamka",
+          "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)",
+          "gate_channel": "Przycisk furtki: numer drzwi/kanału",
+          "gate_lock_number": "Przycisk furtki: numer zamka"
         }
       }
+    },
+    "error": {
+      "gate_button_needs_pin": "Podaj PIN administratora urządzenia, żeby włączyć przycisk furtki."
     }
   }
 }

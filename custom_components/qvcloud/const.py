@@ -24,6 +24,14 @@ CONF_CAMERA_OEM = "camera_oem"
 CONF_CAMERA_APP_ID = "camera_app_id"
 CONF_CAMERA_CLIENT_TYPE = "camera_client_type"
 
+# Gate/door-lock button, opt-in via options (off by default). Separate from
+# registration: this PIN is stored (in the config entry's *options*, not
+# its data) only when the user explicitly turns this feature on, because
+# opening the door requires it on every call.
+CONF_ENABLE_GATE_BUTTON = "enable_gate_button"
+CONF_GATE_CHANNEL = "gate_channel"
+CONF_GATE_LOCK_NUMBER = "gate_lock_number"
+
 STREAM_QUALITY_HIGH = "high"
 STREAM_QUALITY_LOW = "low"
 
@@ -42,6 +50,12 @@ DEFAULT_CAMERA_APP_ID = 4108
 DEFAULT_CAMERA_CLIENT_TYPE = 3
 DEFAULT_CLOUD_AUTH_URL = "https://r7-19-sec.qvcloud.net"
 DEFAULT_DEVICE_NAME = "Home Assistant"
+
+# Confirmed physically only on one VIDOS M11W-X; see docs/vidos_protokol.md
+# section 7.1 in https://github.com/bartekc7/dom-smart-home. Other channels,
+# locks or OEM devices are unconfirmed.
+DEFAULT_GATE_CHANNEL = 1
+DEFAULT_GATE_LOCK_NUMBER = 1
 
 DATA_BRIDGE = "bridge"
 DATA_NEXT_PORT = "next_local_rtsp_port"

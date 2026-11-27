@@ -56,11 +56,19 @@
   "options": {
     "step": {
       "init": {
+        "description": "Optional gate button: confirmed physically working only on one VIDOS M11W-X monitor (channel 1, lock 1). Enabling it on another device or channel is unconfirmed and may do nothing, or something unexpected. Enabling it stores the device's admin PIN in Home Assistant, needed on every call.",
         "data": {
           "channel": "Channel",
-          "stream_quality": "Stream quality"
+          "stream_quality": "Stream quality",
+          "enable_gate_button": "Enable the gate/door-unlock button",
+          "device_pin": "Device admin PIN (required if the button is enabled)",
+          "gate_channel": "Gate button: door/channel number",
+          "gate_lock_number": "Gate button: lock number"
         }
       }
+    },
+    "error": {
+      "gate_button_needs_pin": "Enter the device admin PIN to enable the gate button."
     }
   }
 }

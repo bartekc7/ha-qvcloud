@@ -20,9 +20,13 @@ VIDOS X mobile app and a monitor the author owns.
   Qualvision-OEM devices/apps may use different protocol constants; the
   "cloud bootstrap" step in the config flow lets you override them, but
   success is not guaranteed.
-- This integration deliberately does **not** expose door/gate control, even
-  though the underlying library can do it on some devices. Scope here is
-  video only.
+- An optional gate/door-unlock button is available (see
+  [Setup](#optional-gate-door-unlock-button)), **off by default**. It is
+  confirmed physically working only on one VIDOS M11W-X (channel 1, lock
+  1); other channels, locks or Qualvision-OEM devices are unconfirmed and
+  it may do nothing, or something unexpected. It deliberately does **not**
+  cover a driveway/garage gate — only a door/pedestrian-gate lock wired
+  directly to the panel.
 - Doorbell/call event notifications are **not implemented yet** — see
   [Roadmap](#roadmap).
 
@@ -39,7 +43,9 @@ If any of this is a problem for your use case, do not install it.
 
 ## What it does not do
 
-- No door, gate or lock control.
+- No driveway or garage gate control — only an optional door/pedestrian-gate
+  lock button, off by default (see
+  [Setup](#optional-gate-door-unlock-button)).
 - No audio yet (the underlying library supports it; not wired up here
   yet).
 - No doorbell/call-event sensor yet.
@@ -98,6 +104,29 @@ register an unwanted extra account on the device.
 Either way, the integration opens a brief LAN connection before saving the
 device, so a wrong IP, port or credential fails clearly at setup time
 instead of leaving a broken camera entity behind.
+
+### Optional gate/door-unlock button
+
+After setup, open the integration's entry and click **Configure** to reach
+its options. There you can turn on **"Enable the gate/door-unlock
+button"**, which adds a button entity that sends one local
+`set.device.opendoor` command — the same command the vendor app sends when
+you tap its key icon.
+
+This is **off by default** and confirmed physically working only on one
+VIDOS M11W-X monitor, on channel 1 / lock 1 (its pedestrian-gate door
+lock). It is **not** for a driveway or garage gate. Other channels, locks,
+or Qualvision-OEM devices are unconfirmed — enabling it there may do
+nothing, or something unexpected. See
+[docs/vidos_protokol.md §7.1](https://github.com/bartekc7/dom-smart-home/blob/main/docs/vidos_protokol.md#71-otwieranie-furtki--potwierdzone-fizycznie)
+for how this was reverse-engineered and confirmed.
+
+Turning it on requires entering the device's admin PIN, which Home
+Assistant then stores (in the config entry's options) because the command
+needs it on every call. The button never retries automatically: the
+device accepting the command does not confirm the lock actually moved,
+and blindly repeating an unconfirmed command could have unexpected
+effects on the gate.
 
 ## Roadmap
 
