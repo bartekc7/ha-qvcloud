@@ -13,16 +13,16 @@ CONF_CHANNEL = "channel"
 CONF_STREAM_QUALITY = "stream_quality"
 CONF_LOCAL_RTSP_PORT = "local_rtsp_port"
 
-# Cloud bootstrap only (used once, never stored after setup succeeds)
-CONF_CLOUD_ACCOUNT = "cloud_account"
-CONF_CLOUD_PASSWORD = "cloud_password"
+# Cloud registration only (used once, never stored after setup succeeds).
+# This is the device's own "no-login free register" flow: it needs only
+# the device's admin PIN and its device/user ID, not a vendor-app account.
+CONF_DEVICE_PIN = "device_pin"
+CONF_DEVICE_NAME = "device_name"
 CONF_CLOUD_CLIENT_UUID = "cloud_client_uuid"
 CONF_CLOUD_AUTH_URL = "cloud_auth_url"
-CONF_CLOUD_SERVICE_URL = "cloud_service_url"
 CONF_CAMERA_OEM = "camera_oem"
 CONF_CAMERA_APP_ID = "camera_app_id"
 CONF_CAMERA_CLIENT_TYPE = "camera_client_type"
-CONF_IP_REGION_ID = "ip_region_id"
 
 STREAM_QUALITY_HIGH = "high"
 STREAM_QUALITY_LOW = "low"
@@ -40,9 +40,8 @@ DEFAULT_LOCAL_RTSP_BASE_PORT = 8554
 DEFAULT_CAMERA_OEM = "G0108"
 DEFAULT_CAMERA_APP_ID = 4108
 DEFAULT_CAMERA_CLIENT_TYPE = 3
-DEFAULT_IP_REGION_ID = 7
 DEFAULT_CLOUD_AUTH_URL = "https://r7-19-sec.qvcloud.net"
-DEFAULT_CLOUD_SERVICE_URL = "https://vidos.qvcloud.net"
+DEFAULT_DEVICE_NAME = "Home Assistant"
 
 DATA_BRIDGE = "bridge"
 DATA_NEXT_PORT = "next_local_rtsp_port"

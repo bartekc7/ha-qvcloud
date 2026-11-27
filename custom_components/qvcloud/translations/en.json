@@ -4,7 +4,7 @@
       "user": {
         "menu_options": {
           "manual": "I already have a device id / stream key / auth code",
-          "cloud_bootstrap": "Fetch credentials from the vendor cloud (one time)"
+          "register": "Register this device (I only have its admin PIN)"
         }
       },
       "manual": {
@@ -20,25 +20,23 @@
           "stream_quality": "Stream quality"
         }
       },
-      "cloud_bootstrap": {
-        "title": "QVCloud: one-time cloud bootstrap",
-        "description": "This step contacts the vendor cloud once, to obtain a device id / stream key / auth code for LAN-only use afterwards. The OEM/app fields are pre-filled with values found on a VIDOS M11W-X monitor; change them if your device uses a different Qualvision-OEM app.",
+      "register": {
+        "title": "QVCloud: register this device",
+        "description": "This step contacts the vendor cloud once, using only the device's own admin PIN (not a vendor-app login), to register a new technical account and obtain a device id / stream key / auth code for LAN-only use afterwards. The OEM/app fields are pre-filled with values found on a VIDOS M11W-X monitor; change them if your device uses a different Qualvision-OEM app.",
         "data": {
-          "cloud_account": "Cloud account (your app login)",
-          "cloud_password": "Cloud password (your app password)",
-          "device_id": "Device ID",
+          "device_id": "Device/user ID (shown on the device, e.g. in its Wi-Fi QR settings)",
+          "device_pin": "Device admin PIN",
+          "device_name": "Name to register this client as",
           "cloud_client_uuid": "Client UUID (leave empty to generate one)",
           "cloud_auth_url": "Cloud auth URL",
-          "cloud_service_url": "Cloud service discovery URL",
           "camera_oem": "OEM code",
           "camera_app_id": "App ID",
-          "camera_client_type": "Client type",
-          "ip_region_id": "Region ID"
+          "camera_client_type": "Client type"
         }
       },
-      "lan_after_bootstrap": {
+      "lan_after_register": {
         "title": "QVCloud: LAN connection",
-        "description": "Cloud bootstrap succeeded. Now enter the camera's local network settings.",
+        "description": "Registration succeeded. Now enter the camera's local network settings.",
         "data": {
           "host": "Camera/monitor IP address",
           "port": "LAN stream port",
@@ -49,7 +47,7 @@
     },
     "error": {
       "cannot_connect": "Could not open a LAN video session with these settings. Check the IP address, port and credentials.",
-      "cloud_bootstrap_failed": "Cloud bootstrap failed. Check the account/password and the OEM/app fields."
+      "register_failed": "Registration failed. Check the device ID, PIN and the OEM/app fields."
     },
     "abort": {
       "already_configured": "This device is already configured."

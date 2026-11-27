@@ -68,19 +68,32 @@ choose **"I already have a device id / stream key / auth code"** and enter
 them along with your device's LAN IP address and port (`34567` by
 default).
 
-### B. One-time cloud bootstrap from Home Assistant
+### B. Register this device from Home Assistant
 
-Choose **"Fetch credentials from the vendor cloud (one time)"** and enter
-your app account/password plus the device ID. The OEM/app-identification
-fields are pre-filled with the values found on a VIDOS M11W-X; if your
-device uses a different Qualvision-OEM app, you will need to find its own
-values the same way (see `quii-helper`'s
-[setup docs](https://github.com/xaer981/quii-helper/blob/main/docs/setup.md)
-for how).
+Choose **"Register this device (I only have its admin PIN)"**. This path
+does **not** need a vendor-app account login — only two things you already
+have on the device itself:
+
+- the **device/user ID** (shown on the device, e.g. in its Wi-Fi QR-code
+  settings screen), and
+- the device's **admin PIN**.
+
+This performs the same "no-login" registration the vendor app itself does
+the first time it sees a device without a configured account: it registers
+a new, separate technical account on the vendor's server and gets back a
+device id / stream key / auth code for LAN-only use afterwards. The
+OEM/app-identification fields are pre-filled with the values found on a
+VIDOS M11W-X; if your device uses a different Qualvision-OEM app, you may
+need to find its own values (see
+[docs/vidos_protokol.md](https://github.com/bartekc7/dom-smart-home/blob/main/docs/vidos_protokol.md)
+for how this was reverse-engineered, and `quii-helper`'s
+[setup docs](https://github.com/xaer981/quii-helper/blob/main/docs/setup.md)).
 
 This step contacts the vendor's cloud **exactly once**, to obtain the same
 kind of credentials as path A. After that, the integration behaves exactly
-like path A and does not depend on the cloud again.
+like path A and does not depend on the cloud again. It does not retry
+automatically on failure, since retrying after an ambiguous result could
+register an unwanted extra account on the device.
 
 Either way, the integration opens a brief LAN connection before saving the
 device, so a wrong IP, port or credential fails clearly at setup time

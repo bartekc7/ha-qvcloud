@@ -2,13 +2,13 @@
 
 Two setup paths are offered:
 
-* ``manual`` - you already ran ``quii-helper bootstrap`` (or the Python
-  ``fetch_stream_credentials()`` API) yourself and have a device id, stream
-  key and auth code. This never talks to the vendor cloud from inside Home
-  Assistant.
-* ``cloud_bootstrap`` - do the one-time cloud registration from here. This
-  is the *only* place this integration ever contacts the vendor cloud, and
-  only when you submit this form.
+* ``manual`` - you already have a device id, stream key and auth code
+  (e.g. from a previous registration, or from ``quii-helper bootstrap``).
+  This never talks to the vendor cloud from inside Home Assistant.
+* ``register`` - do the one-time, no-login device registration from here.
+  This only needs the device's own admin PIN and its device/user ID (no
+  vendor-app account), and is the *only* place this integration ever
+  contacts the vendor cloud, and only when you submit this form.
 
 Both paths end by testing an actual LAN connection before the entry is
 created, so a wrong IP/PIN/credential shows a clear error instead of a
@@ -32,14 +32,12 @@ from .const import (
     CONF_CAMERA_CLIENT_TYPE,
     CONF_CAMERA_OEM,
     CONF_CHANNEL,
-    CONF_CLOUD_ACCOUNT,
     CONF_CLOUD_AUTH_URL,
     CONF_CLOUD_CLIENT_UUID,
-    CONF_CLOUD_PASSWORD,
-    CONF_CLOUD_SERVICE_URL,
     CONF_DEVICE_ID,
+    CONF_DEVICE_NAME,
+    CONF_DEVICE_PIN,
     CONF_HOST,
-    CONF_IP_REGION_ID,
     CONF_PORT,
     CONF_STREAM_KEY,
     CONF_STREAM_QUALITY,
@@ -48,8 +46,7 @@ from .const import (
     DEFAULT_CAMERA_OEM,
     DEFAULT_CHANNEL,
     DEFAULT_CLOUD_AUTH_URL,
-    DEFAULT_CLOUD_SERVICE_URL,
-    DEFAULT_IP_REGION_ID,
+    DEFAULT_DEVICE_NAME,
     DEFAULT_PORT,
     DEFAULT_STREAM_QUALITY,
     DOMAIN,
@@ -94,7 +91,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
-        self._cloud_result: dict[str, Any] = {}
+        self._registration_result: dict[str, Any] = {}
 
     @staticmethod
     @callback
@@ -106,14 +103,14 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Let the user pick manual credentials or cloud bootstrap."""
+        """Let the user pick manual credentials or device registration."""
         return self.async_show_menu(
             step_id="user",
-            menu_options=["manual", "cloud_bootstrap"],
+            menu_options=["manual", "register"],
         )
 
     # ------------------------------------------------------------------
-    # Path 1: bring your own credentials (already bootstrapped elsewhere)
+    # Path 1: bring your own credentials (already registered elsewhere)
     # ------------------------------------------------------------------
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
@@ -148,41 +145,38 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     # ------------------------------------------------------------------
-    # Path 2: one-time cloud bootstrap, then LAN settings
+    # Path 2: one-time, no-login device registration, then LAN settings
     # ------------------------------------------------------------------
-    async def async_step_cloud_bootstrap(
+    async def async_step_register(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             client_uuid = user_input.get(CONF_CLOUD_CLIENT_UUID) or uuid.uuid4().hex
-            bootstrap_input = {**user_input, CONF_CLOUD_CLIENT_UUID: client_uuid}
+            register_input = {**user_input, CONF_CLOUD_CLIENT_UUID: client_uuid}
             try:
                 credentials = await self.hass.async_add_executor_job(
-                    _fetch_cloud_credentials, bootstrap_input
+                    _register_device, register_input
                 )
             except Exception:  # noqa: BLE001
-                _LOGGER.exception("Cloud bootstrap failed")
-                errors["base"] = "cloud_bootstrap_failed"
+                _LOGGER.exception("Device registration failed")
+                errors["base"] = "register_failed"
             else:
-                self._cloud_result = {
-                    CONF_DEVICE_ID: credentials.device_id,
-                    CONF_STREAM_KEY: credentials.stream_key,
-                    CONF_AUTH_CODE: credentials.auth_code,
+                self._registration_result = {
+                    CONF_DEVICE_ID: credentials["device_id"],
+                    CONF_STREAM_KEY: credentials["stream_key"],
+                    CONF_AUTH_CODE: credentials["auth_code"],
                 }
-                return await self.async_step_lan_after_bootstrap()
+                return await self.async_step_lan_after_register()
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_CLOUD_ACCOUNT): str,
-                vol.Required(CONF_CLOUD_PASSWORD): str,
                 vol.Required(CONF_DEVICE_ID): str,
+                vol.Required(CONF_DEVICE_PIN): str,
+                vol.Optional(CONF_DEVICE_NAME, default=DEFAULT_DEVICE_NAME): str,
                 vol.Optional(CONF_CLOUD_CLIENT_UUID, default=""): str,
                 vol.Required(
                     CONF_CLOUD_AUTH_URL, default=DEFAULT_CLOUD_AUTH_URL
-                ): str,
-                vol.Required(
-                    CONF_CLOUD_SERVICE_URL, default=DEFAULT_CLOUD_SERVICE_URL
                 ): str,
                 vol.Required(CONF_CAMERA_OEM, default=DEFAULT_CAMERA_OEM): str,
                 vol.Required(
@@ -191,19 +185,18 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(
                     CONF_CAMERA_CLIENT_TYPE, default=DEFAULT_CAMERA_CLIENT_TYPE
                 ): int,
-                vol.Required(CONF_IP_REGION_ID, default=DEFAULT_IP_REGION_ID): int,
             }
         )
         return self.async_show_form(
-            step_id="cloud_bootstrap", data_schema=schema, errors=errors
+            step_id="register", data_schema=schema, errors=errors
         )
 
-    async def async_step_lan_after_bootstrap(
+    async def async_step_lan_after_register(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            entry_data = {**self._cloud_result, **user_input}
+            entry_data = {**self._registration_result, **user_input}
             await self.async_set_unique_id(entry_data[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
             try:
@@ -221,7 +214,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(LAN_SCHEMA_FIELDS)
         return self.async_show_form(
-            step_id="lan_after_bootstrap", data_schema=schema, errors=errors
+            step_id="lan_after_register", data_schema=schema, errors=errors
         )
 
 
@@ -252,22 +245,110 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=schema)
 
 
-def _fetch_cloud_credentials(data: dict):
-    """Run the one-time cloud bootstrap. Executor-only, raises on failure."""
-    from quii_helper import Camera, load_config
+def _register_device(data: dict) -> dict[str, str]:
+    """Run the one-time, no-login device registration.
 
-    env = {
-        "DEVICE_ID": data[CONF_DEVICE_ID],
-        "CLOUD_ACCOUNT": data[CONF_CLOUD_ACCOUNT],
-        "CLOUD_PASSWORD": data[CONF_CLOUD_PASSWORD],
-        "CLOUD_CLIENT_UUID": data[CONF_CLOUD_CLIENT_UUID],
-        "CLOUD_AUTH_URL": data[CONF_CLOUD_AUTH_URL],
-        "CLOUD_SERVICE_URL": data[CONF_CLOUD_SERVICE_URL],
-        "CAMERA_OEM": data[CONF_CAMERA_OEM],
-        "CAMERA_APP_ID": str(data[CONF_CAMERA_APP_ID]),
-        "CAMERA_CLIENT_TYPE": str(data[CONF_CAMERA_CLIENT_TYPE]),
-        "IP_REGION_ID": str(data[CONF_IP_REGION_ID]),
+    This reproduces the "free register" HTTP/XML sequence used by the
+    vendor app itself when no pre-existing cloud account is configured:
+    a GET/POST/GET against ``auth/nologin`` on the auth host, carrying the
+    device's admin PIN (hashed) and a freshly generated technical account
+    password (hashed) that the server pairs with a new account. It needs
+    only the device's own admin PIN and device/user ID - never a
+    pre-existing vendor-app login. See ``docs/vidos_protokol.md`` in
+    https://github.com/bartekc7/dom-smart-home for the reverse-engineered
+    protocol details this is based on.
+
+    Executor-only. Raises on any failure; never retries automatically,
+    since a retry after an ambiguous result could register a second,
+    unwanted account on the device.
+    """
+    import hashlib
+    import http.cookiejar
+    import urllib.request
+    import uuid as uuid_mod
+    import xml.etree.ElementTree as ET
+
+    from quii_helper.cloud.http.xml import build_userauth_xml
+
+    def digest(value: str) -> str:
+        return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):  # noqa: D401
+            return None
+
+    device_id = data[CONF_DEVICE_ID]
+    device_name = data.get(CONF_DEVICE_NAME) or DEFAULT_DEVICE_NAME
+    pin = data[CONF_DEVICE_PIN]
+    client_uuid = data[CONF_CLOUD_CLIENT_UUID]
+    base_url = data[CONF_CLOUD_AUTH_URL].rstrip("/")
+    oem = data[CONF_CAMERA_OEM]
+    app_id = int(data[CONF_CAMERA_APP_ID])
+    client_type = int(data[CONF_CAMERA_CLIENT_TYPE])
+
+    account_password = str(uuid_mod.uuid4())
+
+    def fields(content: ET.Element) -> None:
+        for tag, value in {
+            "device-id": device_id,
+            "device-name": device_name,
+            "password": digest(account_password),
+            "out-auth-code": digest(pin),
+            "auth-enc-way": "sha2-256",
+        }.items():
+            ET.SubElement(content, tag).text = value
+
+    xml_body = build_userauth_xml(
+        "dev-bind-register",
+        fields,
+        client_id=client_uuid,
+        oem=oem,
+        app_id=app_id,
+        client_type=client_type,
+        seq=0,
+        auth_version="",
+    )
+
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(jar), _NoRedirect()
+    )
+
+    def request(direction: str, payload: bytes | None = None) -> bytes:
+        url = f"{base_url}/auth/nologin;jus_duplex={direction}"
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/xml",
+                "charset": "utf-8",
+                "User-Agent": "okhttp/3.12.13",
+            },
+        )
+        with opener.open(req, timeout=20) as response:
+            return response.read(262144)
+
+    request("down")
+    if not any(cookie.name.lower() == "jsessionid" for cookie in jar):
+        raise RuntimeError("No session cookie from registration host")
+
+    body = request("up", xml_body)
+    if not body.strip():
+        body = request("down")
+
+    root = ET.fromstring(body)
+    result = root.findtext("./header/result")
+    account = root.findtext("./content/account")
+    stream_key = root.findtext("./content/data-encode-key")
+    auth_code = root.findtext("./content/out-auth-code")
+
+    if result != "0" or not account or not auth_code:
+        raise RuntimeError("Registration not confirmed by server; not retrying")
+    if len((stream_key or "").encode("utf-8")) != 32:
+        raise RuntimeError("Unexpected stream key format; not retrying")
+
+    return {
+        "device_id": device_id,
+        "stream_key": stream_key,
+        "auth_code": auth_code,
     }
-    config = load_config(env=env)
-    cloud_camera = Camera(config=config, connection_mode="cloud")
-    return cloud_camera.fetch_stream_credentials()
