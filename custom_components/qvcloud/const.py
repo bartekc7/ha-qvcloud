@@ -1,0 +1,48 @@
+"""Constants for the QVCloud Camera integration."""
+from __future__ import annotations
+
+DOMAIN = "qvcloud"
+
+# --- Config entry keys -------------------------------------------------
+CONF_DEVICE_ID = "device_id"
+CONF_STREAM_KEY = "stream_key"
+CONF_AUTH_CODE = "auth_code"
+CONF_HOST = "host"
+CONF_PORT = "port"
+CONF_CHANNEL = "channel"
+CONF_STREAM_QUALITY = "stream_quality"
+CONF_LOCAL_RTSP_PORT = "local_rtsp_port"
+
+# Cloud bootstrap only (used once, never stored after setup succeeds)
+CONF_CLOUD_ACCOUNT = "cloud_account"
+CONF_CLOUD_PASSWORD = "cloud_password"
+CONF_CLOUD_CLIENT_UUID = "cloud_client_uuid"
+CONF_CLOUD_AUTH_URL = "cloud_auth_url"
+CONF_CLOUD_SERVICE_URL = "cloud_service_url"
+CONF_CAMERA_OEM = "camera_oem"
+CONF_CAMERA_APP_ID = "camera_app_id"
+CONF_CAMERA_CLIENT_TYPE = "camera_client_type"
+CONF_IP_REGION_ID = "ip_region_id"
+
+STREAM_QUALITY_HIGH = "high"
+STREAM_QUALITY_LOW = "low"
+
+DEFAULT_PORT = 34567
+DEFAULT_CHANNEL = 1
+DEFAULT_STREAM_QUALITY = STREAM_QUALITY_LOW
+DEFAULT_LOCAL_RTSP_BASE_PORT = 8554
+
+# Defaults observed on a VIDOS M11W-X monitor (Qualvision OEM "G0108").
+# These are reused as sensible starting values for the cloud-bootstrap
+# form; other Qualvision-OEM apps use different values and must override
+# them. They are NOT secret and were found by inspecting the public
+# VIDOS X mobile app, documented in this project's README.
+DEFAULT_CAMERA_OEM = "G0108"
+DEFAULT_CAMERA_APP_ID = 4108
+DEFAULT_CAMERA_CLIENT_TYPE = 3
+DEFAULT_IP_REGION_ID = 7
+DEFAULT_CLOUD_AUTH_URL = "https://r7-19-sec.qvcloud.net"
+DEFAULT_CLOUD_SERVICE_URL = "https://vidos.qvcloud.net"
+
+DATA_BRIDGE = "bridge"
+DATA_NEXT_PORT = "next_local_rtsp_port"

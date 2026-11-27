@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "menu_options": {
+          "manual": "Mam już device id / stream key / auth code",
+          "cloud_bootstrap": "Pobierz dane logowania z chmury producenta (jednorazowo)"
+        }
+      },
+      "manual": {
+        "title": "QVCloud: dane ręczne",
+        "description": "Użyj danych, które masz już z `quii-helper bootstrap` albo z API `fetch_stream_credentials()`. Ten krok nie łączy się z chmurą producenta.",
+        "data": {
+          "device_id": "ID urządzenia",
+          "stream_key": "Klucz strumienia",
+          "auth_code": "Kod autoryzacji",
+          "host": "Adres IP monitora/kamery",
+          "port": "Port strumienia LAN",
+          "channel": "Kanał",
+          "stream_quality": "Jakość strumienia"
+        }
+      },
+      "cloud_bootstrap": {
+        "title": "QVCloud: jednorazowa rejestracja w chmurze",
+        "description": "Ten krok łączy się z chmurą producenta, żeby pobrać ID urządzenia / klucz / kod autoryzacji do dalszego użytku tylko w sieci lokalnej. Pola OEM/app są wypełnione wartościami znalezionymi na monitorze VIDOS M11W-X; zmień je, jeśli masz inne urządzenie na platformie Qualvision.",
+        "data": {
+          "cloud_account": "Konto w chmurze (login z aplikacji)",
+          "cloud_password": "Hasło w chmurze (hasło z aplikacji)",
+          "device_id": "ID urządzenia",
+          "cloud_client_uuid": "UUID klienta (zostaw puste, żeby wygenerować)",
+          "cloud_auth_url": "Adres URL autoryzacji chmury",
+          "cloud_service_url": "Adres URL wykrywania usług",
+          "camera_oem": "Kod OEM",
+          "camera_app_id": "ID aplikacji",
+          "camera_client_type": "Typ klienta",
+          "ip_region_id": "ID regionu"
+        }
+      },
+      "lan_after_bootstrap": {
+        "title": "QVCloud: połączenie LAN",
+        "description": "Rejestracja w chmurze powiodła się. Teraz podaj ustawienia sieci lokalnej kamery.",
+        "data": {
+          "host": "Adres IP monitora/kamery",
+          "port": "Port strumienia LAN",
+          "channel": "Kanał",
+          "stream_quality": "Jakość strumienia"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie udało się otworzyć sesji wideo LAN z tymi ustawieniami. Sprawdź adres IP, port i dane logowania.",
+      "cloud_bootstrap_failed": "Rejestracja w chmurze nie powiodła się. Sprawdź konto/hasło oraz pola OEM/app."
+    },
+    "abort": {
+      "already_configured": "To urządzenie jest już skonfigurowane."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "channel": "Kanał",
+          "stream_quality": "Jakość strumienia"
+        }
+      }
+    }
+  }
+}

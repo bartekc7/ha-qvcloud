@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "menu_options": {
+          "manual": "I already have a device id / stream key / auth code",
+          "cloud_bootstrap": "Fetch credentials from the vendor cloud (one time)"
+        }
+      },
+      "manual": {
+        "title": "QVCloud: manual credentials",
+        "description": "Use credentials you already obtained, e.g. with `quii-helper bootstrap` or the Python `fetch_stream_credentials()` API. This never contacts the vendor cloud.",
+        "data": {
+          "device_id": "Device ID",
+          "stream_key": "Stream key",
+          "auth_code": "Auth code",
+          "host": "Camera/monitor IP address",
+          "port": "LAN stream port",
+          "channel": "Channel",
+          "stream_quality": "Stream quality"
+        }
+      },
+      "cloud_bootstrap": {
+        "title": "QVCloud: one-time cloud bootstrap",
+        "description": "This step contacts the vendor cloud once, to obtain a device id / stream key / auth code for LAN-only use afterwards. The OEM/app fields are pre-filled with values found on a VIDOS M11W-X monitor; change them if your device uses a different Qualvision-OEM app.",
+        "data": {
+          "cloud_account": "Cloud account (your app login)",
+          "cloud_password": "Cloud password (your app password)",
+          "device_id": "Device ID",
+          "cloud_client_uuid": "Client UUID (leave empty to generate one)",
+          "cloud_auth_url": "Cloud auth URL",
+          "cloud_service_url": "Cloud service discovery URL",
+          "camera_oem": "OEM code",
+          "camera_app_id": "App ID",
+          "camera_client_type": "Client type",
+          "ip_region_id": "Region ID"
+        }
+      },
+      "lan_after_bootstrap": {
+        "title": "QVCloud: LAN connection",
+        "description": "Cloud bootstrap succeeded. Now enter the camera's local network settings.",
+        "data": {
+          "host": "Camera/monitor IP address",
+          "port": "LAN stream port",
+          "channel": "Channel",
+          "stream_quality": "Stream quality"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not open a LAN video session with these settings. Check the IP address, port and credentials.",
+      "cloud_bootstrap_failed": "Cloud bootstrap failed. Check the account/password and the OEM/app fields."
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "channel": "Channel",
+          "stream_quality": "Stream quality"
+        }
+      }
+    }
+  }
+}
