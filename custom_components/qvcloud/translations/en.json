@@ -56,8 +56,10 @@
   "options": {
     "step": {
       "init": {
-        "description": "Optional gate button: confirmed physically working only on one VIDOS M11W-X monitor (channel 1, lock 1). Enabling it on another device or channel is unconfirmed and may do nothing, or something unexpected. Enabling it stores the device's admin PIN in Home Assistant, needed on every call.",
+        "description": "Change the device's LAN address/port here if it gets a new IP, without re-running setup. Optional gate button: confirmed physically working only on one VIDOS M11W-X monitor (channel 1, lock 1). Enabling it on another device or channel is unconfirmed and may do nothing, or something unexpected. Enabling it stores the device's admin PIN in Home Assistant, needed on every call.",
         "data": {
+          "host": "Camera/monitor IP address",
+          "port": "LAN stream port",
           "channel": "Channel",
           "stream_quality": "Stream quality",
           "enable_gate_button": "Enable the gate/door-unlock button",

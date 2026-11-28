@@ -87,7 +87,7 @@ def _open_door(entry: ConfigEntry) -> bool:
 
     config = load_config(
         env={
-            "CAMERA_DEVICE_HOST": entry.data[CONF_HOST],
+            "CAMERA_DEVICE_HOST": entry.options.get(CONF_HOST, entry.data[CONF_HOST]),
             "CAMERA_CONNECTION_MODE": "lan",
         }
     )

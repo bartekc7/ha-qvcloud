@@ -224,7 +224,11 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class QVCloudOptionsFlow(config_entries.OptionsFlow):
-    """Allow changing the LAN channel/stream quality after setup."""
+    """Allow changing the LAN host/port/channel/stream quality after setup.
+
+    Useful e.g. when the device gets a new IP address, without re-running
+    the whole config flow and its one-time registration/credential step.
+    """
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._config_entry = config_entry
@@ -246,13 +250,29 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
         schema = vol.Schema(
             {
                 vol.Required(
+                    CONF_HOST,
+                    default=current_options.get(
+                        CONF_HOST, current_data[CONF_HOST]
+                    ),
+                ): str,
+                vol.Required(
+                    CONF_PORT,
+                    default=current_options.get(
+                        CONF_PORT, current_data.get(CONF_PORT, DEFAULT_PORT)
+                    ),
+                ): int,
+                vol.Required(
                     CONF_CHANNEL,
-                    default=current_data.get(CONF_CHANNEL, DEFAULT_CHANNEL),
+                    default=current_options.get(
+                        CONF_CHANNEL,
+                        current_data.get(CONF_CHANNEL, DEFAULT_CHANNEL),
+                    ),
                 ): int,
                 vol.Required(
                     CONF_STREAM_QUALITY,
-                    default=current_data.get(
-                        CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY
+                    default=current_options.get(
+                        CONF_STREAM_QUALITY,
+                        current_data.get(CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY),
                     ),
                 ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
                 vol.Required(

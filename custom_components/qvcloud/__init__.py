@@ -26,7 +26,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     domain_data = hass.data.setdefault(DOMAIN, {})
     next_port = domain_data.get(DATA_NEXT_PORT, DEFAULT_LOCAL_RTSP_BASE_PORT)
 
-    bridge = QVCloudBridge(dict(entry.data), local_rtsp_port=next_port)
+    # Options override data for the settings the options flow can change
+    # (host/port/channel/stream quality), e.g. after the device gets a new
+    # IP address, without re-running the whole config flow.
+    bridge_data = {**entry.data, **entry.options}
+    bridge = QVCloudBridge(bridge_data, local_rtsp_port=next_port)
     try:
         await hass.async_add_executor_job(bridge.start)
     except Exception as err:  # noqa: BLE001 - surfaced as a setup failure

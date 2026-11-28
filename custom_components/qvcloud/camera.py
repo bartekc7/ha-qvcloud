@@ -43,7 +43,7 @@ class QVCloudCamera(CameraEntity):
             name=entry.title,
             manufacturer="Qualvision (OEM)",
             model="VIDOS / Qualvision LAN camera",
-            configuration_url=f"http://{entry.data[CONF_HOST]}",
+            configuration_url=f"http://{entry.options.get(CONF_HOST, entry.data[CONF_HOST])}",
         )
 
     async def stream_source(self) -> str | None:
