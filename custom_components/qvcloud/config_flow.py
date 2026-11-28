@@ -57,8 +57,17 @@ ADVANCED = "advanced"
 
 def _advanced(fields: dict) -> dict:
     """Wrap rarely changed fields in a collapsed "Advanced" section."""
+    # The frontend shows the section's own default instead of the inner
+    # field defaults, so the inner defaults must be repeated here.
+    defaults = {
+        str(key): key.default()
+        for key in fields
+        if key.default is not vol.UNDEFINED
+    }
     return {
-        vol.Required(ADVANCED, default={}): section(vol.Schema(fields), {"collapsed": True})
+        vol.Required(ADVANCED, default=defaults): section(
+            vol.Schema(fields), {"collapsed": True}
+        )
     }
 
 

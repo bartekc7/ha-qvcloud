@@ -223,7 +223,12 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(flat["port"], 34567)
             await flow.async_step_recovery()
         with patch.object(cfg, "async_show_form", side_effect=lambda **kw: kw):
-            await cfg.async_step_register()
+            register = await cfg.async_step_register()
+            advanced = next(
+                k for k in register["data_schema"].schema if str(k) == "advanced"
+            ).default()
+            self.assertEqual(advanced["camera_oem"], "G0108")
+            self.assertEqual(advanced["camera_app_id"], 4108)
             await cfg.async_step_manual()
             lan = await cfg.async_step_lan_after_register()
             lan_input = lan["data_schema"]({"host": "192.0.2.1"})
