@@ -85,7 +85,7 @@ class QVCloudBridge:
                 status=lambda message: _LOGGER.debug("qvcloud bridge: %s", message),
             )
             with camera.serve_rtsp(
-                host="127.0.0.1", port=self._local_rtsp_port
+                host="127.0.0.1", port=self._local_rtsp_port, reconnect=True
             ) as session:
                 self.rtsp_url = f"rtsp://127.0.0.1:{self._local_rtsp_port}/live"
                 self._ready_event.set()
