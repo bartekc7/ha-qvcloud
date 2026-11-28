@@ -47,9 +47,9 @@ If any of this is a problem for your use case, do not install it.
   lock button, off by default (see
   [Setup](#optional-gate-door-unlock-button)).
 - Audio is optional and off by default (see
-  [Optional audio](#optional-audio-experimental)) — the underlying
-  library's support for it is experimental and unconfirmed on VIDOS
-  hardware.
+  [Optional audio](#optional-audio)) — confirmed working on one VIDOS
+  M11W-X; the underlying library still documents its G.711 support as
+  experimental.
 - No doorbell/call-event sensor yet, and likely none that's a real push
   notification — see [Roadmap](#roadmap) for why.
 - No two-way talk yet.
@@ -132,17 +132,16 @@ device accepting the command does not confirm the lock actually moved,
 and blindly repeating an unconfirmed command could have unexpected
 effects on the gate.
 
-## Optional audio (experimental)
+## Optional audio
 
 Options → **"Include audio in the stream"**, off by default. This turns on
-the underlying library's G.711 audio support in the same RTSP stream. It
-is explicitly untested by the library itself on VIDOS hardware — try it
-and open an issue either way, so this note can be updated.
+the underlying library's G.711 audio support in the same RTSP stream.
+Confirmed working on one VIDOS M11W-X (2026-11-28); the library itself
+still documents this support as experimental, so other Qualvision-OEM
+devices are not guaranteed to behave the same way.
 
 ## Roadmap
 
-- [ ] Confirm audio works reliably (see above) and document it as
-      supported rather than experimental.
 - [ ] Doorbell/call event sensor — genuinely unresolved, not just
       unimplemented. The library has no real push notification for an
       incoming call. The two paths it does offer are a cloud call-history
