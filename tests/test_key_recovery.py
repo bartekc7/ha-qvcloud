@@ -145,6 +145,33 @@ class BridgeTests(unittest.TestCase):
                     self.save.assert_not_called()
 
 
+class ProblemFlagTests(unittest.TestCase):
+    def test_rejected_session_without_new_key_raises_and_clears_a_problem(self):
+        events = []
+        worker = bridge.QVCloudBridge(
+            DATA, 0, Mock(), Mock(), problem_changed=events.append
+        )
+        with (
+            patch.object(worker, "_serve", side_effect=bridge.KeyCheckNeeded),
+            patch.object(
+                worker._stop, "wait", side_effect=lambda *_: worker._stop.set()
+            ),
+        ):
+            worker._run()
+        self.assertEqual(events, [True])
+
+        session = SimpleNamespace(
+            ready=True,
+            url="rtsp://localhost/test",
+            wait=lambda **kw: worker._stop.set(),
+        )
+        worker._stop.clear()
+        camera = Mock(serve_rtsp=Mock(return_value=nullcontext(session)))
+        with patch.object(bridge, "_camera", return_value=camera):
+            worker._run()
+        self.assertEqual(events, [True, False])
+
+
 class CloudTests(unittest.TestCase):
     def test_authenticated_read_for_existing_device(self):
         login = ET.fromstring("<r><header><session><id>sid</id></session></header></r>")
@@ -203,7 +230,9 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
             entry.options = {"host": "192.0.2.2"}
             await listener(hass, entry)
             hass.config_entries.async_reload.assert_awaited_once()
-            await qvcloud.async_unload_entry(hass, entry)
+            with patch.object(qvcloud.ir, "async_delete_issue") as delete_issue:
+                await qvcloud.async_unload_entry(hass, entry)
+            delete_issue.assert_called_once()
             verified(OLD)
             await asyncio.sleep(0)
             self.assertEqual(entry.data["stream_key"], NEW)
@@ -212,17 +241,24 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
         entry = SimpleNamespace(data=DATA, options={})
         flow = config_flow.QVCloudOptionsFlow(entry)
         cfg = config_flow.QVCloudConfigFlow()
+        cfg.hass = SimpleNamespace(
+            async_add_executor_job=AsyncMock(side_effect=lambda fn: fn())
+        )
         with patch.object(flow, "async_show_form", side_effect=lambda **kw: kw):
             form = await flow.async_step_init()
             fields = {str(k) for k in form["data_schema"].schema}
             self.assertNotIn("enable_key_recovery", fields)
             self.assertNotIn("port", fields)
+            self.assertNotIn("gate_channel", fields)
             shown = form["data_schema"]({"host": "192.0.2.1"})
             flat = config_flow._flatten(shown)
             self.assertTrue(flat["enable_audio"])
             self.assertEqual(flat["port"], 34567)
             await flow.async_step_recovery()
-        with patch.object(cfg, "async_show_form", side_effect=lambda **kw: kw):
+        with (
+            patch.object(cfg, "async_show_form", side_effect=lambda **kw: kw),
+            patch.object(config_flow, "_discover_monitors", return_value=["192.0.2.5"]),
+        ):
             register = await cfg.async_step_register()
             advanced = next(
                 k for k in register["data_schema"].schema if str(k) == "advanced"
@@ -231,7 +267,8 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(advanced["camera_app_id"], 4108)
             await cfg.async_step_manual()
             lan = await cfg.async_step_lan_after_register()
-            lan_input = lan["data_schema"]({"host": "192.0.2.1"})
+            lan_input = lan["data_schema"]({})
+            self.assertEqual(lan_input["host"], "192.0.2.5")
             self.assertEqual(lan_input["advanced"]["stream_quality"], "high")
 
     async def test_legacy_entry_is_asked_for_account_once(self):
@@ -377,3 +414,46 @@ class ProxyTests(unittest.TestCase):
             self.assertEqual(client.recv(100), b"")
         self.assertTrue(closed.wait(2))
         proxy.close()
+
+
+class DiscoveryAndGateTests(unittest.IsolatedAsyncioTestCase):
+    def test_discovery_filters_candidates_and_never_raises(self):
+        found = [
+            SimpleNamespace(host="192.0.2.5", stream_port_open=True, is_qualvision_http=False),
+            SimpleNamespace(host="192.0.2.6", stream_port_open=False, is_qualvision_http=True),
+            SimpleNamespace(host="192.0.2.7", stream_port_open=False, is_qualvision_http=False),
+        ]
+        with (
+            patch.object(config_flow, "discover_local_ips", return_value=["192.0.2.2"]),
+            patch.object(config_flow, "discover_lan_devices", return_value=found),
+        ):
+            self.assertEqual(config_flow._discover_monitors(), ["192.0.2.5", "192.0.2.6"])
+        with patch.object(config_flow, "discover_local_ips", side_effect=OSError):
+            self.assertEqual(config_flow._discover_monitors(), [])
+
+    async def test_registration_can_enable_gate_button_with_the_same_pin(self):
+        cfg = config_flow.QVCloudConfigFlow()
+        cfg.hass = SimpleNamespace(
+            async_add_executor_job=AsyncMock(side_effect=lambda fn, *a: fn(*a))
+        )
+        registered = {
+            "device_id": "d",
+            "stream_key": OLD,
+            "auth_code": "c",
+            "key_recovery": PROFILE,
+        }
+        user_input = {
+            "device_id": "d",
+            "device_pin": "1234",
+            "enable_gate_button": True,
+            "advanced": {},
+        }
+        with (
+            patch.object(cfg, "async_show_form", side_effect=lambda **kw: kw),
+            patch.object(config_flow, "_discover_monitors", return_value=[]),
+            patch.object(config_flow, "_register_device", return_value=registered),
+        ):
+            await cfg.async_step_register(user_input)
+        self.assertEqual(cfg._registration_options["key_recovery"], PROFILE)
+        self.assertTrue(cfg._registration_options["enable_gate_button"])
+        self.assertEqual(cfg._registration_options["device_pin"], "1234")

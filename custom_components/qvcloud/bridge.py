@@ -77,11 +77,14 @@ class QVCloudBridge:
         local_rtsp_port: int,
         state_changed: Callable[[], None],
         key_verified: Callable[[str], None],
+        problem_changed: Callable[[bool], None] | None = None,
     ):
         self.data = entry_data
         self.port = local_rtsp_port
         self.state_changed = state_changed
         self.key_verified = key_verified
+        self._problem_changed = problem_changed
+        self._problem = False
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._demand = threading.Event()
@@ -108,6 +111,12 @@ class QVCloudBridge:
     @property
     def available(self) -> bool:
         return self._available
+
+    def _set_problem(self, value: bool) -> None:
+        if self._problem != value:
+            self._problem = value
+            if self._problem_changed is not None:
+                self._problem_changed(value)
 
     def _set_available(self, value: bool) -> None:
         if self._available != value:
@@ -207,6 +216,7 @@ class QVCloudBridge:
                         if probe_only:
                             return
                         self._retry_delay = 5
+                        self._set_problem(False)
                         if key != self._key:
                             self._key = key
                             self.key_verified(key)
@@ -273,6 +283,7 @@ class QVCloudBridge:
                 candidate = self._replacement()
                 if candidate is not None:
                     continue
+                self._set_problem(True)
             except Exception as err:  # noqa: BLE001 - keep producer retries alive and redact details
                 _LOGGER.warning(
                     "QVCloud LAN stream unavailable (%s)", type(err).__name__

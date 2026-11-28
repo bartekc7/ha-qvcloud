@@ -6,10 +6,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .bridge import QVCloudBridge
 from .const import (
+    CONF_HOST,
     CONF_STREAM_KEY,
     DATA_BRIDGE,
     DATA_ENTRY_PORTS,
@@ -59,6 +61,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 entry, data={**entry.data, CONF_STREAM_KEY: key}
             )
 
+    issue_id = f"key_rejected_{entry.entry_id}"
+
+    @callback
+    def set_problem(active: bool) -> None:
+        if active:
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key="key_rejected",
+                translation_placeholders={
+                    "host": entry.options.get(CONF_HOST, entry.data[CONF_HOST])
+                },
+            )
+        else:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+
     async def options_changed(hass: HomeAssistant, updated: ConfigEntry) -> None:
         if (
             updated.options != options_at_start
@@ -73,6 +94,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             async_dispatcher_send, hass, f"{DOMAIN}_stream_{entry.entry_id}"
         ),
         key_verified=lambda key: hass.loop.call_soon_threadsafe(save_key, key),
+        problem_changed=lambda active: hass.loop.call_soon_threadsafe(
+            set_problem, active
+        ),
     )
     domain_data[entry.entry_id] = {DATA_BRIDGE: bridge}
     entry.async_on_unload(entry.add_update_listener(options_changed))
@@ -95,4 +119,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if entry_data is not None:
             bridge: QVCloudBridge = entry_data[DATA_BRIDGE]
             await hass.async_add_executor_job(bridge.stop)
+        ir.async_delete_issue(hass, DOMAIN, f"key_rejected_{entry.entry_id}")
     return unload_ok

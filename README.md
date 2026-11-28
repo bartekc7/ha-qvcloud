@@ -108,6 +108,10 @@ kind of credentials as path A. Later cloud lookups happen only for stream-key re
 automatically on failure, since retrying after an ambiguous result could
 register an unwanted extra account on the device.
 
+Monitors found on your network (port 34567 open) are suggested as the
+address in the setup form; you can still type one. Port, channel, stream
+quality and the OEM/app values are prefilled under **Advanced settings**.
+
 Either way, the integration opens a brief LAN connection before saving the
 device, so a wrong IP, port or credential fails clearly at setup time
 instead of leaving a broken camera entity behind.
@@ -128,6 +132,10 @@ private registration record (leave the account empty to skip). If you only
 have a current stream key, choose **Reconfigure** in the entry menu to
 replace the key locally. Keep the private registration record and backups
 private.
+
+If the monitor keeps rejecting the session or sending no video and no
+newer key is available, Home Assistant shows a repair notice with the
+monitor's address; it disappears by itself once video works again.
 
 A failed lookup leaves the saved key in use. A different key is tried in RAM
 and saved only after a playable LAN stream appears. Lookups are limited to one
@@ -150,6 +158,9 @@ or Qualvision-OEM devices are unconfirmed — enabling it there may do
 nothing, or something unexpected. See
 [docs/vidos_protokol.md §7.1](https://github.com/bartekc7/dom-smart-home/blob/main/docs/vidos_protokol.md#71-otwieranie-furtki--potwierdzone-fizycznie)
 for how this was reverse-engineered and confirmed.
+
+It can also be enabled right when registering a device, with the PIN you
+already entered there (a checkbox on the registration step).
 
 Turning it on requires entering the device's admin PIN, which Home
 Assistant then stores (in the config entry's options) because the command

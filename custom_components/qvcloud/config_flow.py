@@ -12,6 +12,8 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult, section
 from homeassistant.helpers import selector
 
+from quii_helper.network import discover_lan_devices, discover_local_ips
+
 from .bridge import probe_lan_key
 from .cloud import AuthSession
 from .const import (
@@ -77,18 +79,41 @@ def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
     return flat
 
 
-LAN_SCHEMA_FIELDS = {
-    vol.Required(CONF_HOST): str,
-    **_advanced(
-        {
-            vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
-            vol.Required(CONF_CHANNEL, default=DEFAULT_CHANNEL): int,
-            vol.Required(CONF_STREAM_QUALITY, default=DEFAULT_STREAM_QUALITY): vol.In(
-                [STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]
-            ),
-        }
-    ),
-}
+def _discover_monitors() -> list[str]:
+    """Return LAN hosts that look like Qualvision monitors; never raises."""
+    try:
+        found = discover_lan_devices(
+            local_ips=discover_local_ips(), require_qualvision=False
+        )
+    except Exception:  # noqa: BLE001 - discovery is only a convenience
+        return []
+    return [d.host for d in found if d.stream_port_open or d.is_qualvision_http]
+
+
+def _lan_fields(hosts: list[str]) -> dict:
+    host_type: Any = str
+    host_key = vol.Required(CONF_HOST)
+    if hosts:
+        host_key = vol.Required(CONF_HOST, default=hosts[0])
+        host_type = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=hosts,
+                custom_value=True,
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        )
+    return {
+        host_key: host_type,
+        **_advanced(
+            {
+                vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
+                vol.Required(CONF_CHANNEL, default=DEFAULT_CHANNEL): int,
+                vol.Required(
+                    CONF_STREAM_QUALITY, default=DEFAULT_STREAM_QUALITY
+                ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
+            }
+        ),
+    }
 
 
 PASSWORD = selector.TextSelector(
@@ -104,6 +129,12 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._registration_result: dict[str, Any] = {}
         self._registration_options: dict[str, Any] = {}
+        self._hosts: list[str] | None = None
+
+    async def _monitor_hosts(self) -> list[str]:
+        if self._hosts is None:
+            self._hosts = await self.hass.async_add_executor_job(_discover_monitors)
+        return self._hosts
 
     @staticmethod
     @callback
@@ -148,7 +179,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_DEVICE_ID): str,
                 vol.Required(CONF_STREAM_KEY): str,
                 vol.Required(CONF_AUTH_CODE): str,
-                **LAN_SCHEMA_FIELDS,
+                **_lan_fields(await self._monitor_hosts()),
             }
         )
         return self.async_show_form(step_id="manual", data_schema=schema, errors=errors)
@@ -177,12 +208,20 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._registration_options = (
                     {CONF_KEY_RECOVERY: profile} if profile else {}
                 )
+                if user_input.get(CONF_ENABLE_GATE_BUTTON):
+                    self._registration_options.update(
+                        {
+                            CONF_ENABLE_GATE_BUTTON: True,
+                            CONF_DEVICE_PIN: user_input[CONF_DEVICE_PIN],
+                        }
+                    )
                 return await self.async_step_lan_after_register()
 
         schema = vol.Schema(
             {
                 vol.Required(CONF_DEVICE_ID): str,
                 vol.Required(CONF_DEVICE_PIN): PASSWORD,
+                vol.Required(CONF_ENABLE_GATE_BUTTON, default=False): bool,
                 **_advanced(
                     {
                         vol.Optional(CONF_DEVICE_NAME, default=DEFAULT_DEVICE_NAME): str,
@@ -230,7 +269,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     options=self._registration_options,
                 )
 
-        schema = vol.Schema(LAN_SCHEMA_FIELDS)
+        schema = vol.Schema(_lan_fields(await self._monitor_hosts()))
         return self.async_show_form(
             step_id="lan_after_register", data_schema=schema, errors=errors
         )
@@ -322,6 +361,18 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                             CONF_ENABLE_AUDIO,
                             default=current_options.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO),
                         ): bool,
+                        vol.Required(
+                            CONF_GATE_CHANNEL,
+                            default=current_options.get(
+                                CONF_GATE_CHANNEL, DEFAULT_GATE_CHANNEL
+                            ),
+                        ): int,
+                        vol.Required(
+                            CONF_GATE_LOCK_NUMBER,
+                            default=current_options.get(
+                                CONF_GATE_LOCK_NUMBER, DEFAULT_GATE_LOCK_NUMBER
+                            ),
+                        ): int,
                     }
                 ),
                 vol.Required(
@@ -332,18 +383,6 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                     CONF_DEVICE_PIN,
                     default=current_options.get(CONF_DEVICE_PIN, ""),
                 ): str,
-                vol.Required(
-                    CONF_GATE_CHANNEL,
-                    default=current_options.get(
-                        CONF_GATE_CHANNEL, DEFAULT_GATE_CHANNEL
-                    ),
-                ): int,
-                vol.Required(
-                    CONF_GATE_LOCK_NUMBER,
-                    default=current_options.get(
-                        CONF_GATE_LOCK_NUMBER, DEFAULT_GATE_LOCK_NUMBER
-                    ),
-                ): int,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

@@ -9,7 +9,7 @@
       },
       "manual": {
         "title": "QVCloud: dane ręczne",
-        "description": "Użyj danych, które masz już z `quii-helper bootstrap` albo z API `fetch_stream_credentials()`. Ten krok nie łączy się z chmurą producenta.",
+        "description": "Użyj danych, które masz już z `quii-helper bootstrap` albo z API `fetch_stream_credentials()`. Ten krok nie łączy się z chmurą producenta. Monitory znalezione w Twojej sieci są podpowiadane jako adres; możesz też wpisać własny.",
         "data": {
           "device_id": "ID urządzenia",
           "stream_key": "Klucz strumienia",
@@ -32,7 +32,8 @@
         "description": "Ten krok łączy się raz z chmurą producenta, używając tylko PIN-u administratora urządzenia, żeby zarejestrować konto techniczne i pobrać klucz do pracy w sieci lokalnej. Ustawienia zaawansowane (OEM/app) są wypełnione wartościami dla VIDOS M11W-X; zmień je tylko dla innego urządzenia na platformie Qualvision.",
         "data": {
           "device_id": "ID urządzenia/użytkownika (widoczne na urządzeniu, np. w kodzie QR ustawień Wi-Fi)",
-          "device_pin": "PIN administratora urządzenia"
+          "device_pin": "PIN administratora urządzenia",
+          "enable_gate_button": "Dodaj przycisk otwierania furtki/zamka (zapisze PIN w Home Assistant)"
         },
         "sections": {
           "advanced": {
@@ -50,7 +51,7 @@
       },
       "lan_after_register": {
         "title": "QVCloud: połączenie LAN",
-        "description": "Rejestracja urządzenia powiodła się. Teraz podaj ustawienia sieci lokalnej kamery.",
+        "description": "Rejestracja urządzenia powiodła się. Teraz podaj ustawienia sieci lokalnej kamery. Monitory znalezione w Twojej sieci są podpowiadane jako adres; możesz też wpisać własny.",
         "data": {
           "host": "Adres IP monitora/kamery"
         },
@@ -89,9 +90,7 @@
         "data": {
           "host": "Adres IP monitora/kamery",
           "enable_gate_button": "Włącz przycisk otwierania furtki/zamka",
-          "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)",
-          "gate_channel": "Przycisk furtki: numer drzwi/kanału",
-          "gate_lock_number": "Przycisk furtki: numer zamka"
+          "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)"
         },
         "sections": {
           "advanced": {
@@ -100,7 +99,9 @@
               "port": "Port strumienia LAN",
               "channel": "Kanał",
               "stream_quality": "Jakość strumienia",
-              "enable_audio": "Dołącz dźwięk do strumienia (potwierdzone na VIDOS M11W-X; eksperymentalne na innych urządzeniach)"
+              "enable_audio": "Dołącz dźwięk do strumienia (potwierdzone na VIDOS M11W-X; eksperymentalne na innych urządzeniach)",
+              "gate_channel": "Przycisk furtki: numer drzwi/kanału",
+              "gate_lock_number": "Przycisk furtki: numer zamka"
             }
           }
         }
@@ -118,6 +119,12 @@
     "error": {
       "gate_button_needs_pin": "Podaj PIN administratora urządzenia, żeby włączyć przycisk furtki.",
       "recovery_password_required": "Podaj hasło i UUID klienta tego konta technicznego."
+    }
+  },
+  "issues": {
+    "key_rejected": {
+      "title": "Monitor wideodomofonu pod adresem {host} nie odpowiada",
+      "description": "Monitor odrzucił sesję wideo LAN albo nie wysłał obrazu, a klucz strumienia nie został odnowiony automatycznie. Sprawdź, czy monitor ma zasilanie, czy {host} nadal jest jego adresem IP i czy żadna inna aplikacja nie trzyma jego sesji wideo. Jeśli problem wraca, otwórz integrację i użyj opcji Zmień konfigurację, aby wpisać aktualny klucz strumienia. Ten komunikat zniknie sam, gdy obraz zacznie działać."
     }
   }
 }

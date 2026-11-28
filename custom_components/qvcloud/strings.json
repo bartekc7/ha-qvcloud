@@ -9,7 +9,7 @@
       },
       "manual": {
         "title": "QVCloud: manual credentials",
-        "description": "Use credentials you already obtained, e.g. with `quii-helper bootstrap` or the Python `fetch_stream_credentials()` API. This never contacts the vendor cloud.",
+        "description": "Use credentials you already obtained, e.g. with `quii-helper bootstrap` or the Python `fetch_stream_credentials()` API. This never contacts the vendor cloud. Monitors found on your network are suggested as the address; you can also type one.",
         "data": {
           "device_id": "Device ID",
           "stream_key": "Stream key",
@@ -32,7 +32,8 @@
         "description": "This step contacts the vendor cloud once, using only the device's admin PIN, to register a technical account and fetch the key for LAN-only use. Advanced settings (OEM/app) are prefilled for a VIDOS M11W-X; change them only for another Qualvision-platform device.",
         "data": {
           "device_id": "Device/user ID (shown on the device, e.g. in its Wi-Fi QR settings)",
-          "device_pin": "Device admin PIN"
+          "device_pin": "Device admin PIN",
+          "enable_gate_button": "Add the gate/door-unlock button (stores the PIN in Home Assistant)"
         },
         "sections": {
           "advanced": {
@@ -50,7 +51,7 @@
       },
       "lan_after_register": {
         "title": "QVCloud: LAN connection",
-        "description": "Registration succeeded. Now enter the camera's local network settings.",
+        "description": "Registration succeeded. Now enter the camera's local network settings. Monitors found on your network are suggested as the address; you can also type one.",
         "data": {
           "host": "Camera/monitor IP address"
         },
@@ -89,9 +90,7 @@
         "data": {
           "host": "Camera/monitor IP address",
           "enable_gate_button": "Enable the gate/door-unlock button",
-          "device_pin": "Device admin PIN (required if the button is enabled)",
-          "gate_channel": "Gate button: door/channel number",
-          "gate_lock_number": "Gate button: lock number"
+          "device_pin": "Device admin PIN (required if the button is enabled)"
         },
         "sections": {
           "advanced": {
@@ -100,7 +99,9 @@
               "port": "LAN stream port",
               "channel": "Channel",
               "stream_quality": "Stream quality",
-              "enable_audio": "Include audio in the stream (confirmed on VIDOS M11W-X; experimental on other devices)"
+              "enable_audio": "Include audio in the stream (confirmed on VIDOS M11W-X; experimental on other devices)",
+              "gate_channel": "Gate button: door/channel number",
+              "gate_lock_number": "Gate button: lock number"
             }
           }
         }
@@ -118,6 +119,12 @@
     "error": {
       "gate_button_needs_pin": "Enter the device admin PIN to enable the gate button.",
       "recovery_password_required": "Enter the password and client UUID for this technical account."
+    }
+  },
+  "issues": {
+    "key_rejected": {
+      "title": "Video monitor at {host} is not responding",
+      "description": "The monitor rejected the LAN video session or sent no video, and the stream key could not be refreshed automatically. Check that it is powered, that {host} is still its IP address and that no other app is holding its video session. If it keeps failing, open the integration and use Reconfigure to enter the current stream key. This message disappears by itself once video works again."
     }
   }
 }
