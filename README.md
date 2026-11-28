@@ -46,9 +46,13 @@ If any of this is a problem for your use case, do not install it.
 - No driveway or garage gate control — only an optional door/pedestrian-gate
   lock button, off by default (see
   [Setup](#optional-gate-door-unlock-button)).
-- No audio yet (the underlying library supports it; not wired up here
-  yet).
-- No doorbell/call-event sensor yet.
+- Audio is optional and off by default (see
+  [Optional audio](#optional-audio-experimental)) — the underlying
+  library's support for it is experimental and unconfirmed on VIDOS
+  hardware.
+- No doorbell/call-event sensor yet, and likely none that's a real push
+  notification — see [Roadmap](#roadmap) for why.
+- No two-way talk yet.
 - No recording/storage management — pair this with Home Assistant's own
   recording features (or your NVR) if you need that.
 
@@ -128,10 +132,32 @@ device accepting the command does not confirm the lock actually moved,
 and blindly repeating an unconfirmed command could have unexpected
 effects on the gate.
 
+## Optional audio (experimental)
+
+Options → **"Include audio in the stream"**, off by default. This turns on
+the underlying library's G.711 audio support in the same RTSP stream. It
+is explicitly untested by the library itself on VIDOS hardware — try it
+and open an issue either way, so this note can be updated.
+
 ## Roadmap
 
-- [ ] Audio.
-- [ ] Doorbell/call event sensor.
+- [ ] Confirm audio works reliably (see above) and document it as
+      supported rather than experimental.
+- [ ] Doorbell/call event sensor — genuinely unresolved, not just
+      unimplemented. The library has no real push notification for an
+      incoming call. The two paths it does offer are a cloud call-history
+      poll (`get_call_events()`), which would reintroduce the cloud
+      dependency this integration otherwise avoids after setup, or a
+      local archive-polling watcher (`watch_archive_events()`) that the
+      library itself documents as "not confirmed doorbell calls" and that
+      depends on the device having automatic picture/video saving turned
+      on. Neither has been validated against a real ring on this
+      hardware. An issue with a confirmed test is welcome before either
+      is wired in.
+- [ ] Two-way talk — the library supports it (computer microphone to the
+      device), but Home Assistant has no built-in push-to-talk UI for a
+      camera entity, so this would need its own interface design, not
+      just wiring an existing call.
 - [ ] Snapshot support (`camera.snapshot()`) as a fallback when live
       streaming isn't wanted.
 

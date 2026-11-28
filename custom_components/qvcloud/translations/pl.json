@@ -62,6 +62,7 @@
           "port": "Port strumienia LAN",
           "channel": "Kanał",
           "stream_quality": "Jakość strumienia",
+          "enable_audio": "Dołącz dźwięk do strumienia (eksperymentalne, niepotwierdzone na VIDOS)",
           "enable_gate_button": "Włącz przycisk otwierania furtki/zamka",
           "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)",
           "gate_channel": "Przycisk furtki: numer drzwi/kanału",

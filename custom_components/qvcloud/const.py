@@ -32,6 +32,11 @@ CONF_ENABLE_GATE_BUTTON = "enable_gate_button"
 CONF_GATE_CHANNEL = "gate_channel"
 CONF_GATE_LOCK_NUMBER = "gate_lock_number"
 
+# Audio in the RTSP stream, opt-in via options (off by default). The
+# underlying library's G.711 audio support is experimental and untested on
+# VIDOS hardware - see README.md.
+CONF_ENABLE_AUDIO = "enable_audio"
+
 STREAM_QUALITY_HIGH = "high"
 STREAM_QUALITY_LOW = "low"
 

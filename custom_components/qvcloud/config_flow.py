@@ -37,6 +37,7 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_DEVICE_PIN,
+    CONF_ENABLE_AUDIO,
     CONF_ENABLE_GATE_BUTTON,
     CONF_GATE_CHANNEL,
     CONF_GATE_LOCK_NUMBER,
@@ -275,6 +276,10 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                         current_data.get(CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY),
                     ),
                 ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
+                vol.Required(
+                    CONF_ENABLE_AUDIO,
+                    default=current_options.get(CONF_ENABLE_AUDIO, False),
+                ): bool,
                 vol.Required(
                     CONF_ENABLE_GATE_BUTTON,
                     default=current_options.get(CONF_ENABLE_GATE_BUTTON, False),

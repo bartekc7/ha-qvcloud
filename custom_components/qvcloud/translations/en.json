@@ -62,6 +62,7 @@
           "port": "LAN stream port",
           "channel": "Channel",
           "stream_quality": "Stream quality",
+          "enable_audio": "Include audio in the stream (experimental, unconfirmed on VIDOS)",
           "enable_gate_button": "Enable the gate/door-unlock button",
           "device_pin": "Device admin PIN (required if the button is enabled)",
           "gate_channel": "Gate button: door/channel number",

@@ -20,6 +20,7 @@ from .const import (
     CONF_AUTH_CODE,
     CONF_CHANNEL,
     CONF_DEVICE_ID,
+    CONF_ENABLE_AUDIO,
     CONF_HOST,
     CONF_PORT,
     CONF_STREAM_KEY,
@@ -85,7 +86,10 @@ class QVCloudBridge:
                 status=lambda message: _LOGGER.debug("qvcloud bridge: %s", message),
             )
             with camera.serve_rtsp(
-                host="127.0.0.1", port=self._local_rtsp_port, reconnect=True
+                host="127.0.0.1",
+                port=self._local_rtsp_port,
+                reconnect=True,
+                audio=bool(data.get(CONF_ENABLE_AUDIO, False)),
             ) as session:
                 self.rtsp_url = f"rtsp://127.0.0.1:{self._local_rtsp_port}/live"
                 self._ready_event.set()
