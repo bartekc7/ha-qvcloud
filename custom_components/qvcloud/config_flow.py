@@ -276,9 +276,6 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                     ),
                 ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
                 vol.Required(
-                                    default=bool(current_options.get(CONF_KEY_RECOVERY)),
-                ): bool,
-                vol.Required(
                     CONF_ENABLE_AUDIO,
                     default=current_options.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO),
                 ): bool,
