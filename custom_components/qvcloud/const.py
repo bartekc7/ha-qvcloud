@@ -64,3 +64,4 @@ DEFAULT_GATE_LOCK_NUMBER = 1
 
 DATA_BRIDGE = "bridge"
 DATA_NEXT_PORT = "next_local_rtsp_port"
+DATA_ENTRY_PORTS = "entry_local_rtsp_ports"
