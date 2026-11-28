@@ -9,5 +9,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/bartekc7/ha-qvcloud/issues",
   "requirements": ["quii-helper==0.9.0"],
-  "version": "0.3.4"
+  "version": "0.4.0"
 }

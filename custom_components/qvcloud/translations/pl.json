@@ -31,7 +31,8 @@
           "cloud_auth_url": "Adres URL autoryzacji chmury",
           "camera_oem": "Kod OEM",
           "camera_app_id": "ID aplikacji",
-          "camera_client_type": "Typ klienta"
+          "camera_client_type": "Typ klienta",
+          "enable_key_recovery": "Zachowaj konto techniczne do automatycznego odnawiania klucza"
         }
       },
       "lan_after_register": {
@@ -43,6 +44,13 @@
           "channel": "Kanał",
           "stream_quality": "Jakość strumienia"
         }
+      },
+      "reconfigure": {
+        "title": "Zmień klucz strumienia",
+        "description": "Wpisz aktualny klucz tego monitora. Zostanie zapisany po potwierdzeniu obrazu przez LAN.",
+        "data": {
+          "stream_key": "Nowy klucz strumienia"
+        }
       }
     },
     "error": {
@@ -50,7 +58,8 @@
       "register_failed": "Rejestracja nie powiodła się. Sprawdź ID urządzenia, PIN oraz pola OEM/app."
     },
     "abort": {
-      "already_configured": "To urządzenie jest już skonfigurowane."
+      "already_configured": "To urządzenie jest już skonfigurowane.",
+      "reconfigure_successful": "Klucz sprawdzony i zapisany."
     }
   },
   "options": {
@@ -66,12 +75,23 @@
           "enable_gate_button": "Włącz przycisk otwierania furtki/zamka",
           "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)",
           "gate_channel": "Przycisk furtki: numer drzwi/kanału",
-          "gate_lock_number": "Przycisk furtki: numer zamka"
+          "gate_lock_number": "Przycisk furtki: numer zamka",
+          "enable_key_recovery": "Odnawiaj klucz strumienia przez istniejące konto techniczne"
+        }
+      },
+      "recovery": {
+        "title": "Konto do odnawiania klucza",
+        "description": "Użyj wartości account, password i client_uuid z zapisu rejestracji tego monitora. HA zapisze je lokalnie i użyje po błędzie sesji LAN. Pozostaw puste hasło, aby zachować zapisane. Wyłączenie odnawiania usunie dane konta z opcji wpisu.",
+        "data": {
+          "account": "Konto techniczne",
+          "password": "Hasło konta technicznego",
+          "cloud_client_uuid": "UUID klienta"
         }
       }
     },
     "error": {
-      "gate_button_needs_pin": "Podaj PIN administratora urządzenia, żeby włączyć przycisk furtki."
+      "gate_button_needs_pin": "Podaj PIN administratora urządzenia, żeby włączyć przycisk furtki.",
+      "recovery_password_required": "Podaj hasło tego konta technicznego."
     }
   }
 }

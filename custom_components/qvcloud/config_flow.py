@@ -1,19 +1,5 @@
-"""Config flow for QVCloud Camera (Qualvision / VIDOS LAN).
+"""Set up LAN playback and optional recovery credentials for QVCloud."""
 
-Two setup paths are offered:
-
-* ``manual`` - you already have a device id, stream key and auth code
-  (e.g. from a previous registration, or from ``quii-helper bootstrap``).
-  This never talks to the vendor cloud from inside Home Assistant.
-* ``register`` - do the one-time, no-login device registration from here.
-  This only needs the device's own admin PIN and its device/user ID (no
-  vendor-app account), and is the *only* place this integration ever
-  contacts the vendor cloud, and only when you submit this form.
-
-Both paths end by testing an actual LAN connection before the entry is
-created, so a wrong IP/PIN/credential shows a clear error instead of a
-broken camera entity.
-"""
 from __future__ import annotations
 
 import logging
@@ -24,8 +10,10 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers import selector
 
-from .bridge import QVCloudBridge
+from .bridge import probe_lan_key
+from .cloud import AuthSession
 from .const import (
     CONF_AUTH_CODE,
     CONF_CAMERA_APP_ID,
@@ -39,9 +27,11 @@ from .const import (
     CONF_DEVICE_PIN,
     CONF_ENABLE_AUDIO,
     CONF_ENABLE_GATE_BUTTON,
+    CONF_ENABLE_RECOVERY,
     CONF_GATE_CHANNEL,
     CONF_GATE_LOCK_NUMBER,
     CONF_HOST,
+    CONF_KEY_RECOVERY,
     CONF_PORT,
     CONF_STREAM_KEY,
     CONF_STREAM_QUALITY,
@@ -72,23 +62,9 @@ LAN_SCHEMA_FIELDS = {
 }
 
 
-def _test_lan_connection(entry_data: dict) -> None:
-    """Start and immediately stop a bridge, to validate credentials.
-
-    Runs on the executor. Raises on failure.
-    """
-    # We need *a* free local port to bind the probe's RTSP listener to;
-    # the real bridge started later in __init__.py picks its own.
-    import socket
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        free_port = sock.getsockname()[1]
-    probe = QVCloudBridge(entry_data, local_rtsp_port=free_port)
-    try:
-        probe.start()
-    finally:
-        probe.stop()
+PASSWORD = selector.TextSelector(
+    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+)
 
 
 class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -98,6 +74,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._registration_result: dict[str, Any] = {}
+        self._registration_options: dict[str, Any] = {}
 
     @staticmethod
     @callback
@@ -126,11 +103,9 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(user_input[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
             try:
-                await self.hass.async_add_executor_job(
-                    _test_lan_connection, user_input
-                )
+                await self.hass.async_add_executor_job(probe_lan_key, user_input)
             except Exception:  # noqa: BLE001
-                _LOGGER.exception("LAN connection test failed")
+                _LOGGER.warning("LAN video probe failed")
                 errors["base"] = "cannot_connect"
             else:
                 return self.async_create_entry(
@@ -146,9 +121,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 **LAN_SCHEMA_FIELDS,
             }
         )
-        return self.async_show_form(
-            step_id="manual", data_schema=schema, errors=errors
-        )
+        return self.async_show_form(step_id="manual", data_schema=schema, errors=errors)
 
     # ------------------------------------------------------------------
     # Path 2: one-time, no-login device registration, then LAN settings
@@ -165,29 +138,26 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     _register_device, register_input
                 )
             except Exception:  # noqa: BLE001
-                _LOGGER.exception("Device registration failed")
+                _LOGGER.warning("Device registration was not confirmed")
                 errors["base"] = "register_failed"
             else:
-                self._registration_result = {
-                    CONF_DEVICE_ID: credentials["device_id"],
-                    CONF_STREAM_KEY: credentials["stream_key"],
-                    CONF_AUTH_CODE: credentials["auth_code"],
-                }
+                self._registration_result = credentials
+                profile = self._registration_result.pop(CONF_KEY_RECOVERY, None)
+                self._registration_options = (
+                    {CONF_KEY_RECOVERY: profile} if profile else {}
+                )
                 return await self.async_step_lan_after_register()
 
         schema = vol.Schema(
             {
                 vol.Required(CONF_DEVICE_ID): str,
-                vol.Required(CONF_DEVICE_PIN): str,
+                vol.Required(CONF_DEVICE_PIN): PASSWORD,
+                vol.Optional(CONF_ENABLE_RECOVERY, default=False): bool,
                 vol.Optional(CONF_DEVICE_NAME, default=DEFAULT_DEVICE_NAME): str,
                 vol.Optional(CONF_CLOUD_CLIENT_UUID, default=""): str,
-                vol.Required(
-                    CONF_CLOUD_AUTH_URL, default=DEFAULT_CLOUD_AUTH_URL
-                ): str,
+                vol.Required(CONF_CLOUD_AUTH_URL, default=DEFAULT_CLOUD_AUTH_URL): str,
                 vol.Required(CONF_CAMERA_OEM, default=DEFAULT_CAMERA_OEM): str,
-                vol.Required(
-                    CONF_CAMERA_APP_ID, default=DEFAULT_CAMERA_APP_ID
-                ): int,
+                vol.Required(CONF_CAMERA_APP_ID, default=DEFAULT_CAMERA_APP_ID): int,
                 vol.Required(
                     CONF_CAMERA_CLIENT_TYPE, default=DEFAULT_CAMERA_CLIENT_TYPE
                 ): int,
@@ -206,21 +176,45 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(entry_data[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
             try:
-                await self.hass.async_add_executor_job(
-                    _test_lan_connection, entry_data
+                entry_data[CONF_STREAM_KEY] = await self.hass.async_add_executor_job(
+                    probe_lan_key,
+                    entry_data,
+                    self._registration_options.get(CONF_KEY_RECOVERY),
                 )
             except Exception:  # noqa: BLE001
-                _LOGGER.exception("LAN connection test failed")
+                _LOGGER.warning("LAN video probe failed")
                 errors["base"] = "cannot_connect"
             else:
                 return self.async_create_entry(
                     title=f"Qualvision/VIDOS ({user_input[CONF_HOST]})",
                     data=entry_data,
+                    options=self._registration_options,
                 )
 
         schema = vol.Schema(LAN_SCHEMA_FIELDS)
         return self.async_show_form(
             step_id="lan_after_register", data_schema=schema, errors=errors
+        )
+
+    async def async_step_reconfigure(self, user_input=None) -> FlowResult:
+        """Replace a legacy key locally, retaining the same config entry."""
+        entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
+        errors = {}
+        if user_input is not None:
+            data = {**entry.data, **entry.options, **user_input}
+            try:
+                await self.hass.async_add_executor_job(probe_lan_key, data)
+            except Exception:  # noqa: BLE001 - show a localised form error
+                errors["base"] = "cannot_connect"
+            else:
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, **user_input}
+                )
+                return self.async_abort(reason="reconfigure_successful")
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema({vol.Required(CONF_STREAM_KEY): PASSWORD}),
+            errors=errors,
         )
 
 
@@ -233,6 +227,7 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._config_entry = config_entry
+        self._pending_options = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -244,7 +239,10 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
             ):
                 errors["base"] = "gate_button_needs_pin"
             else:
-                return self.async_create_entry(title="", data=user_input)
+                self._pending_options = dict(user_input)
+                if self._pending_options.pop(CONF_ENABLE_RECOVERY, False):
+                    return await self.async_step_recovery()
+                return self.async_create_entry(title="", data=self._pending_options)
 
         current_data = self._config_entry.data
         current_options = self._config_entry.options
@@ -252,9 +250,7 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
             {
                 vol.Required(
                     CONF_HOST,
-                    default=current_options.get(
-                        CONF_HOST, current_data[CONF_HOST]
-                    ),
+                    default=current_options.get(CONF_HOST, current_data[CONF_HOST]),
                 ): str,
                 vol.Required(
                     CONF_PORT,
@@ -276,6 +272,10 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                         current_data.get(CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY),
                     ),
                 ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
+                vol.Required(
+                    CONF_ENABLE_RECOVERY,
+                    default=bool(current_options.get(CONF_KEY_RECOVERY)),
+                ): bool,
                 vol.Required(
                     CONF_ENABLE_AUDIO,
                     default=current_options.get(CONF_ENABLE_AUDIO, False),
@@ -302,12 +302,48 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                 ): int,
             }
         )
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    async def async_step_recovery(self, user_input=None) -> FlowResult:
+        """Attach an already registered technical account; no new registration."""
+        previous = self._config_entry.options.get(CONF_KEY_RECOVERY, {})
+        errors = {}
+        if user_input is not None:
+            profile = {**previous, **user_input}
+            if not user_input.get("password"):
+                profile["password"] = (
+                    previous.get("password")
+                    if user_input["account"] == previous.get("account")
+                    else None
+                )
+            if profile["password"]:
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        **self._pending_options,
+                        CONF_KEY_RECOVERY: profile,
+                    },
+                )
+            errors["base"] = "recovery_password_required"
         return self.async_show_form(
-            step_id="init", data_schema=schema, errors=errors
+            step_id="recovery",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "account", default=previous.get("account", "")
+                    ): vol.All(str, vol.Length(min=1)),
+                    vol.Optional("password"): PASSWORD,
+                    vol.Required(
+                        CONF_CLOUD_CLIENT_UUID,
+                        default=previous.get(CONF_CLOUD_CLIENT_UUID, ""),
+                    ): vol.All(str, vol.Length(min=1)),
+                }
+            ),
         )
 
 
-def _register_device(data: dict) -> dict[str, str]:
+def _register_device(data: dict) -> dict[str, Any]:
     """Run the one-time, no-login device registration.
 
     This reproduces the "free register" HTTP/XML sequence used by the
@@ -325,8 +361,6 @@ def _register_device(data: dict) -> dict[str, str]:
     unwanted account on the device.
     """
     import hashlib
-    import http.cookiejar
-    import urllib.request
     import uuid as uuid_mod
     import xml.etree.ElementTree as ET
 
@@ -334,10 +368,6 @@ def _register_device(data: dict) -> dict[str, str]:
 
     def digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-    class _NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *args, **kwargs):  # noqa: D401
-            return None
 
     device_id = data[CONF_DEVICE_ID]
     device_name = data.get(CONF_DEVICE_NAME) or DEFAULT_DEVICE_NAME
@@ -371,34 +401,7 @@ def _register_device(data: dict) -> dict[str, str]:
         auth_version="",
     )
 
-    jar = http.cookiejar.CookieJar()
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar), _NoRedirect()
-    )
-
-    def request(direction: str, payload: bytes | None = None) -> bytes:
-        url = f"{base_url}/auth/nologin;jus_duplex={direction}"
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={
-                "Content-Type": "application/xml",
-                "charset": "utf-8",
-                "User-Agent": "okhttp/3.12.13",
-            },
-        )
-        with opener.open(req, timeout=20) as response:
-            return response.read(262144)
-
-    request("down")
-    if not any(cookie.name.lower() == "jsessionid" for cookie in jar):
-        raise RuntimeError("No session cookie from registration host")
-
-    body = request("up", xml_body)
-    if not body.strip():
-        body = request("down")
-
-    root = ET.fromstring(body)
+    root = AuthSession(base_url).exchange(xml_body)
     result = root.findtext("./header/result")
     account = root.findtext("./content/account")
     stream_key = root.findtext("./content/data-encode-key")
@@ -409,8 +412,20 @@ def _register_device(data: dict) -> dict[str, str]:
     if len((stream_key or "").encode("utf-8")) != 32:
         raise RuntimeError("Unexpected stream key format; not retrying")
 
-    return {
+    credentials = {
         "device_id": device_id,
         "stream_key": stream_key,
         "auth_code": auth_code,
     }
+
+    if data.get(CONF_ENABLE_RECOVERY):
+        credentials[CONF_KEY_RECOVERY] = {
+            "account": account,
+            "password": account_password,
+            CONF_CLOUD_CLIENT_UUID: client_uuid,
+            CONF_CLOUD_AUTH_URL: base_url,
+            CONF_CAMERA_OEM: oem,
+            CONF_CAMERA_APP_ID: app_id,
+            CONF_CAMERA_CLIENT_TYPE: client_type,
+        }
+    return credentials

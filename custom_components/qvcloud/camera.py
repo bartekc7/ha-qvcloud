@@ -1,4 +1,5 @@
 """Camera platform for QVCloud (Qualvision / VIDOS LAN)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -10,6 +11,7 @@ from homeassistant.components.camera import Camera as CameraEntity
 from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -68,6 +70,16 @@ class QVCloudCamera(CameraEntity):
         self._image_lock = asyncio.Lock()
         self._snapshot: bytes | None = None
         self._snapshot_at: float = 0.0
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                f"{DOMAIN}_stream_{self._entry.entry_id}",
+                self.async_write_ha_state,
+            )
+        )
 
     async def stream_source(self) -> str | None:
         """Return the local RTSP URL produced by the background bridge."""

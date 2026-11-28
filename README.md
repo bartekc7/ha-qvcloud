@@ -39,7 +39,7 @@ If any of this is a problem for your use case, do not install it.
   the [`quii-helper`](https://github.com/xaer981/quii-helper) Python
   library, and republishes it as a local RTSP stream that Home Assistant's
   built-in `camera`/`stream` support consumes directly.
-- After the one-time setup, it never talks to the vendor cloud again.
+- Video stays on the LAN. You can optionally enable authenticated cloud lookups to recover a rotated stream key.
 
 ## What it does not do
 
@@ -100,14 +100,35 @@ for how this was reverse-engineered, and `quii-helper`'s
 [setup docs](https://github.com/xaer981/quii-helper/blob/main/docs/setup.md)).
 
 This step contacts the vendor's cloud **exactly once**, to obtain the same
-kind of credentials as path A. After that, the integration behaves exactly
-like path A and does not depend on the cloud again. It does not retry
+kind of credentials as path A. Later cloud key lookups require enabling stream-key recovery. It does not retry
 automatically on failure, since retrying after an ambiguous result could
 register an unwanted extra account on the device.
 
 Either way, the integration opens a brief LAN connection before saving the
 device, so a wrong IP, port or credential fails clearly at setup time
 instead of leaving a broken camera entity behind.
+
+### Rotated stream key
+
+In **Configure**, enable **Recover rotated stream keys** to let HA log in to
+the vendor service after a rejected LAN session or a connection that produces
+no video for 45 seconds. Enter the existing technical account's `account`,
+`password` and `client_uuid` from the private registration record. For a new
+registration in HA, select **Save the technical account** during setup to
+configure recovery in one step. HA stores this account in the entry's options.
+Turning recovery off removes it from those options.
+
+Existing entries keep their current key and local-only behavior until you opt
+in. Earlier versions did not retain the account generated during registration.
+If you only have a current stream key, choose **Reconfigure** in the entry menu
+to replace the key locally. Back up Home Assistant before updating. Keep the
+private registration record and backups private.
+
+A failed lookup leaves the saved key in use. A different key is tried in RAM
+and saved only after a playable LAN stream appears. Lookups are limited to one
+per 15 minutes per running entry. A working stream uses no cloud requests,
+and normal network connection failures retry locally. Key recovery never
+registers another account or sends door commands.
 
 ### Optional gate/door-unlock button
 
