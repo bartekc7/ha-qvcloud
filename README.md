@@ -39,6 +39,11 @@ If any of this is a problem for your use case, do not install it.
   the [`quii-helper`](https://github.com/xaer981/quii-helper) Python
   library, and republishes it as a local RTSP stream that Home Assistant's
   built-in `camera`/`stream` support consumes directly.
+- The monitor is contacted only while someone is watching: the LAN video
+  session opens when a viewer (dashboard, thumbnail, go2rtc) connects and
+  closes after about a minute without viewers, so the VIDOS X app or another
+  client can use the monitor in between. The first view therefore takes a
+  couple of seconds longer to start.
 - Video stays on the LAN. The vendor cloud is contacted again only to recover a stream key after the monitor rotates it (see [Rotated stream key](#rotated-stream-key)).
 
 ## What it does not do

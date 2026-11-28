@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import socket
 import threading
 import time
 from collections.abc import Callable
@@ -27,10 +28,22 @@ from .const import (
     CONF_STREAM_QUALITY,
     DEFAULT_ENABLE_AUDIO,
 )
+from .lazy_proxy import LazyProxy
 
 _LOGGER = logging.getLogger(__name__)
 FIRST_FRAME_TIMEOUT = 45
 RECOVERY_COOLDOWN = 15 * 60
+# The monitor allows few simultaneous video sessions, so the LAN session is
+# opened when a viewer connects and closed after this much idleness.
+IDLE_TIMEOUT = 60
+VIEWER_READY_TIMEOUT = 12
+PROXY_RETRY_DELAY = 3
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
 class KeyCheckNeeded(Exception):
@@ -70,6 +83,13 @@ class QVCloudBridge:
         self.state_changed = state_changed
         self.key_verified = key_verified
         self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._demand = threading.Event()
+        self._viewers = 0
+        self._last_active = time.monotonic()
+        self._available = True
+        self._proxy: LazyProxy | None = None
+        self._inner_port = _free_port() if local_rtsp_port else 0
         self._thread = threading.Thread(
             target=self._run, name="qvcloud-bridge", daemon=True
         )
@@ -78,18 +98,85 @@ class QVCloudBridge:
         self._next_lookup = 0.0
         self._retry_delay = 5
 
+    @property
+    def stream_url(self) -> str | None:
+        """URL consumers should open; it stays valid while the session is idle."""
+        if self._proxy is not None:
+            return f"rtsp://127.0.0.1:{self.port}/live"
+        return self.rtsp_url
+
+    @property
+    def available(self) -> bool:
+        return self._available
+
+    def _set_available(self, value: bool) -> None:
+        if self._available != value:
+            self._available = value
+            self.state_changed()
+
     def start(self) -> None:
+        if self.port:
+            self._proxy = LazyProxy(
+                self.port,
+                self._inner_port,
+                client_opened=self._viewer_opened,
+                client_closed=self._viewer_closed,
+                wait_ready=self._wait_ready,
+                ready_timeout=VIEWER_READY_TIMEOUT,
+                stop=self._stop,
+            )
+            self._proxy.start()
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        if self._proxy is not None:
+            self._proxy.close()
         self._thread.join(timeout=10)
+
+    def _viewer_opened(self) -> None:
+        with self._lock:
+            self._viewers += 1
+            self._last_active = time.monotonic()
+        self._demand.set()
+
+    def _viewer_closed(self) -> None:
+        with self._lock:
+            self._viewers = max(0, self._viewers - 1)
+            self._last_active = time.monotonic()
+
+    def _wait_ready(self, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while not self._stop.is_set() and time.monotonic() < deadline:
+            if self.rtsp_url is not None:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def _idle(self) -> bool:
+        with self._lock:
+            return (
+                self._proxy is not None
+                and self._viewers == 0
+                and time.monotonic() - self._last_active > IDLE_TIMEOUT
+            )
+
+    def _clear_unwatched_demand(self) -> None:
+        with self._lock:
+            if self._viewers == 0:
+                self._demand.clear()
+
+    def _wait_for_viewer(self) -> None:
+        while not self._stop.is_set() and not self._demand.wait(1):
+            pass
+        self._demand.clear()
 
     def _set_url(self, url: str | None) -> None:
         if self.rtsp_url != url:
             self.rtsp_url = url
             if url is not None:
                 _LOGGER.debug("QVCloud LAN: RTSP stream ready")
+                self._available = True
             self.state_changed()
 
     def _serve(self, key: str, *, probe_only: bool = False) -> None:
@@ -110,7 +197,7 @@ class QVCloudBridge:
         try:
             with camera.serve_rtsp(
                 host="127.0.0.1",
-                port=self.port,
+                port=self._inner_port,
                 reconnect=True,
                 audio=bool(self.data.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO)),
             ) as session:
@@ -128,6 +215,9 @@ class QVCloudBridge:
                             )
                         self._set_url(session.url)
                         deadline = time.monotonic() + FIRST_FRAME_TIMEOUT
+                        if self._idle():
+                            _LOGGER.debug("QVCloud LAN: no viewers, closing session")
+                            return
                     else:
                         self._set_url(None)
                         if time.monotonic() >= deadline:
@@ -166,12 +256,20 @@ class QVCloudBridge:
     def _run(self) -> None:
         candidate = None
         while not self._stop.is_set():
+            if self._proxy is not None and candidate is None:
+                self._wait_for_viewer()
+                if self._stop.is_set():
+                    break
             try:
-                self._serve(candidate or self._key)
+                try:
+                    self._serve(candidate or self._key)
+                finally:
+                    self._clear_unwatched_demand()
             except KeyCheckNeeded:
                 if self._stop.is_set():
                     break
                 _LOGGER.warning("QVCloud LAN session rejected or no video received")
+                self._set_available(False)
                 candidate = self._replacement()
                 if candidate is not None:
                     continue
@@ -179,7 +277,14 @@ class QVCloudBridge:
                 _LOGGER.warning(
                     "QVCloud LAN stream unavailable (%s)", type(err).__name__
                 )
+                self._set_available(False)
+            else:
+                candidate = None
+                continue
             candidate = None
+            if self._proxy is not None:
+                self._stop.wait(PROXY_RETRY_DELAY)
+                continue
             self._stop.wait(self._retry_delay)
             self._retry_delay = min(self._retry_delay * 2, 60)
 

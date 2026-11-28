@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .bridge import QVCloudBridge
@@ -75,7 +76,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     domain_data[entry.entry_id] = {DATA_BRIDGE: bridge}
     entry.async_on_unload(entry.add_update_listener(options_changed))
-    bridge.start()
+    try:
+        bridge.start()
+    except OSError as err:
+        domain_data.pop(entry.entry_id, None)
+        raise ConfigEntryNotReady(
+            f"Local RTSP port {local_port} is unavailable: {err}"
+        ) from err
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

@@ -83,7 +83,7 @@ class QVCloudCamera(CameraEntity):
 
     async def stream_source(self) -> str | None:
         """Return the local RTSP URL produced by the background bridge."""
-        return self._bridge.rtsp_url
+        return self._bridge.stream_url
 
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None
@@ -101,7 +101,7 @@ class QVCloudCamera(CameraEntity):
             SNAPSHOT_CACHE_TTL
         ):
             return self._snapshot
-        if self._bridge.rtsp_url is None:
+        if not self._bridge.available:
             return self._snapshot
         async with self._image_lock:
             # Someone else may have refreshed it while we waited for the lock.
@@ -112,10 +112,12 @@ class QVCloudCamera(CameraEntity):
                 return self._snapshot
             # Re-check: the bridge may have gone down while we waited for
             # the lock (e.g. a concurrent grab was mid-reconnect-stall).
-            if self._bridge.rtsp_url is None:
+            if not self._bridge.available:
                 return self._snapshot
             try:
-                image = await ffmpeg.async_get_image(self.hass, self._bridge.rtsp_url)
+                image = await ffmpeg.async_get_image(
+                    self.hass, self._bridge.stream_url
+                )
             except Exception:  # noqa: BLE001 - never 500 the dashboard
                 _LOGGER.warning(
                     "QVCloud snapshot grab failed (LAN stream likely stalled);"
@@ -130,4 +132,4 @@ class QVCloudCamera(CameraEntity):
 
     @property
     def available(self) -> bool:
-        return self._bridge.rtsp_url is not None
+        return self._bridge.available

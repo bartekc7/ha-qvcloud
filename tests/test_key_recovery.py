@@ -253,3 +253,127 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
             entry.options = result["data"]
             kept = await flow.async_step_init(settings)
             self.assertEqual(kept["data"]["key_recovery"], PROFILE)
+
+
+class LazySessionTests(unittest.TestCase):
+    def _bridge(self):
+        worker = bridge.QVCloudBridge(DATA, 0, Mock(), Mock())
+        worker._proxy = Mock()
+        return worker
+
+    def test_session_waits_for_a_viewer_and_closes_when_unwatched(self):
+        worker = self._bridge()
+        calls = []
+
+        def serve(key):
+            calls.append(key)
+            worker._stop.set()
+
+        with patch.object(worker, "_serve", side_effect=serve):
+            thread = __import__("threading").Thread(target=worker._run)
+            thread.start()
+            thread.join(0.3)
+            self.assertEqual(calls, [])
+            worker._viewer_opened()
+            thread.join(3)
+        self.assertEqual(calls, [OLD])
+        worker._viewer_closed()
+        with patch.object(bridge, "IDLE_TIMEOUT", 0):
+            self.assertTrue(worker._idle())
+        worker._viewer_opened()
+        with patch.object(bridge, "IDLE_TIMEOUT", 0):
+            self.assertFalse(worker._idle())
+
+    def test_stale_demand_does_not_restart_an_unwatched_session(self):
+        worker = self._bridge()
+        worker._viewer_opened()
+        worker._viewer_closed()
+        self.assertTrue(worker._demand.is_set())
+        worker._clear_unwatched_demand()
+        self.assertFalse(worker._demand.is_set())
+
+    def test_failure_marks_unavailable_and_proxy_mode_retries_fast(self):
+        worker = self._bridge()
+        worker._viewer_opened()
+        waits = []
+        with (
+            patch.object(worker, "_serve", side_effect=LanTcpConnectError("offline")),
+            patch.object(
+                worker._stop,
+                "wait",
+                side_effect=lambda t: (waits.append(t), worker._stop.set()),
+            ),
+        ):
+            worker._run()
+        self.assertFalse(worker.available)
+        self.assertEqual(waits, [bridge.PROXY_RETRY_DELAY])
+
+
+class ProxyTests(unittest.TestCase):
+    def _echo_server(self):
+        import socket
+        import threading
+
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+
+        def run():
+            conn, _ = server.accept()
+            while data := conn.recv(1024):
+                conn.sendall(data.upper())
+            conn.close()
+
+        threading.Thread(target=run, daemon=True).start()
+        return server
+
+    def test_proxy_wakes_upstream_and_forwards_bytes(self):
+        import socket
+        import threading
+
+        from custom_components.qvcloud.lazy_proxy import LazyProxy
+
+        upstream = self._echo_server()
+        events = []
+        stop = threading.Event()
+        proxy = LazyProxy(
+            bridge._free_port(),
+            upstream.getsockname()[1],
+            client_opened=lambda: events.append("open"),
+            client_closed=lambda: events.append("close"),
+            wait_ready=lambda timeout: True,
+            ready_timeout=1,
+            stop=stop,
+        )
+        port = proxy._listener.getsockname()[1]
+        proxy.start()
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
+            client.sendall(b"describe")
+            self.assertEqual(client.recv(100), b"DESCRIBE")
+        proxy.close()
+        upstream.close()
+        self.assertEqual(events[0], "open")
+        self.assertIn("close", events)
+
+    def test_proxy_drops_viewer_when_upstream_never_ready(self):
+        import socket
+        import threading
+
+        from custom_components.qvcloud.lazy_proxy import LazyProxy
+
+        closed = threading.Event()
+        proxy = LazyProxy(
+            bridge._free_port(),
+            1,
+            client_opened=lambda: None,
+            client_closed=closed.set,
+            wait_ready=lambda timeout: False,
+            ready_timeout=1,
+            stop=threading.Event(),
+        )
+        port = proxy._listener.getsockname()[1]
+        proxy.start()
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
+            self.assertEqual(client.recv(100), b"")
+        self.assertTrue(closed.wait(2))
+        proxy.close()
