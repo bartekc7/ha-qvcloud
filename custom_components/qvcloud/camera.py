@@ -1,7 +1,9 @@
 """Camera platform for QVCloud (Qualvision / VIDOS LAN)."""
 from __future__ import annotations
 
+from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera as CameraEntity
+from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
@@ -24,14 +26,14 @@ async def async_setup_entry(
 class QVCloudCamera(CameraEntity):
     """A camera entity backed by a local quii_helper RTSP bridge.
 
-    Video only: this integration intentionally does not expose door/gate
-    control, even though the underlying library supports it on some
-    devices. See README.md for why.
+    This entity is video only; the optional gate/door-unlock button is a
+    separate, opt-in entity (see button.py and README.md).
     """
 
     _attr_has_entity_name = True
     _attr_name = None
     _attr_should_poll = False
+    _attr_supported_features = CameraEntityFeature.STREAM
 
     def __init__(self, entry: ConfigEntry, bridge: QVCloudBridge) -> None:
         super().__init__()
@@ -49,6 +51,21 @@ class QVCloudCamera(CameraEntity):
     async def stream_source(self) -> str | None:
         """Return the local RTSP URL produced by the background bridge."""
         return self._bridge.rtsp_url
+
+    async def async_camera_image(
+        self, width: int | None = None, height: int | None = None
+    ) -> bytes | None:
+        """Return a still frame grabbed from the local RTSP stream via ffmpeg.
+
+        This integration has no separate snapshot API of its own; a still
+        image (e.g. for dashboard thumbnails) is pulled from the same local
+        stream the camera entity already uses.
+        """
+        if self._bridge.rtsp_url is None:
+            return None
+        return await ffmpeg.async_get_image(
+            self.hass, self._bridge.rtsp_url, width=width, height=height
+        )
 
     @property
     def available(self) -> bool:
