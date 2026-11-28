@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 
 from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera as CameraEntity
@@ -16,6 +17,15 @@ from .bridge import QVCloudBridge
 from .const import CONF_DEVICE_ID, CONF_HOST, DATA_BRIDGE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+
+# Reuse a recent still for this long instead of grabbing a fresh one from
+# the LAN stream on every single thumbnail poll. Dashboard cards, the area
+# view and history can all request a snapshot for the same camera within
+# the same second; without this, each one opens its own ffmpeg read against
+# the stream, multiplying load exactly when the LAN link is least able to
+# take it. Mirrors the approach used by related Qualvision-OEM integrations
+# (e.g. homeassistant-allo-wt7).
+SNAPSHOT_CACHE_TTL = 5.0
 
 
 async def async_setup_entry(
@@ -56,6 +66,8 @@ class QVCloudCamera(CameraEntity):
         # with another one for this same entity (dashboard thumbnails and
         # area/history cards can all request a snapshot at once).
         self._image_lock = asyncio.Lock()
+        self._snapshot: bytes | None = None
+        self._snapshot_at: float = 0.0
 
     async def stream_source(self) -> str | None:
         """Return the local RTSP URL produced by the background bridge."""
@@ -64,29 +76,45 @@ class QVCloudCamera(CameraEntity):
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None
     ) -> bytes | None:
-        """Return a still frame grabbed from the local RTSP stream via ffmpeg.
+        """Return a still frame, grabbed from the local RTSP stream via ffmpeg.
 
-        This integration has no separate snapshot API of its own; a still
-        image (e.g. for dashboard thumbnails) is pulled from the same local
-        stream the camera entity already uses.
+        This integration has no separate device-side snapshot API of its own;
+        a still image (e.g. for dashboard thumbnails) is pulled from the same
+        local stream the camera entity already uses. The result is cached
+        briefly (see SNAPSHOT_CACHE_TTL) and reused on grab failure, since
+        asking HA to scale a slightly stale still is far better than a 500.
         """
+        now = time.monotonic()
+        if self._snapshot is not None and (now - self._snapshot_at) < (
+            SNAPSHOT_CACHE_TTL
+        ):
+            return self._snapshot
         if self._bridge.rtsp_url is None:
-            return None
+            return self._snapshot
         async with self._image_lock:
+            # Someone else may have refreshed it while we waited for the lock.
+            now = time.monotonic()
+            if self._snapshot is not None and (now - self._snapshot_at) < (
+                SNAPSHOT_CACHE_TTL
+            ):
+                return self._snapshot
             # Re-check: the bridge may have gone down while we waited for
             # the lock (e.g. a concurrent grab was mid-reconnect-stall).
             if self._bridge.rtsp_url is None:
-                return None
+                return self._snapshot
             try:
-                return await ffmpeg.async_get_image(
-                    self.hass, self._bridge.rtsp_url, width=width, height=height
-                )
+                image = await ffmpeg.async_get_image(self.hass, self._bridge.rtsp_url)
             except Exception:  # noqa: BLE001 - never 500 the dashboard
                 _LOGGER.warning(
-                    "QVCloud snapshot grab failed (LAN stream likely stalled)",
+                    "QVCloud snapshot grab failed (LAN stream likely stalled);"
+                    " serving last cached still",
                     exc_info=True,
                 )
-                return None
+                return self._snapshot
+            if image:
+                self._snapshot = image
+                self._snapshot_at = now
+            return self._snapshot
 
     @property
     def available(self) -> bool:
