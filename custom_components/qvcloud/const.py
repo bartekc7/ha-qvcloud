@@ -13,7 +13,10 @@ CONF_CHANNEL = "channel"
 CONF_STREAM_QUALITY = "stream_quality"
 CONF_LOCAL_RTSP_PORT = "local_rtsp_port"
 
-# Cloud registration only (used once, never stored after setup succeeds).
+CONF_KEY_RECOVERY = "key_recovery"
+CONF_ENABLE_RECOVERY = "enable_key_recovery"
+
+# Vendor identity and registration settings.
 # This is the device's own "no-login free register" flow: it needs only
 # the device's admin PIN and its device/user ID, not a vendor-app account.
 CONF_DEVICE_PIN = "device_pin"

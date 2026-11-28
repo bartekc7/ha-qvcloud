@@ -1,28 +1,21 @@
-"""The QVCloud Camera (Qualvision / VIDOS LAN) integration.
+"""Local QVCloud video with optional stream-key recovery."""
 
-See README.md for scope, limitations and the disclaimer about this being an
-unofficial, reverse-engineered client. This integration never contacts the
-vendor cloud during normal operation: cloud bootstrap happens once, inside
-the config flow, and only when the user explicitly chooses that path.
-"""
 from __future__ import annotations
-
-import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .bridge import QVCloudBridge
 from .const import (
+    CONF_STREAM_KEY,
     DATA_BRIDGE,
     DATA_ENTRY_PORTS,
     DATA_NEXT_PORT,
     DEFAULT_LOCAL_RTSP_BASE_PORT,
     DOMAIN,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.CAMERA, Platform.BUTTON]
 
@@ -47,23 +40,44 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # (host/port/channel/stream quality), e.g. after the device gets a new
     # IP address, without re-running the whole config flow.
     bridge_data = {**entry.data, **entry.options}
-    bridge = QVCloudBridge(bridge_data, local_rtsp_port=local_port)
-    try:
-        await hass.async_add_executor_job(bridge.start)
-    except Exception as err:  # noqa: BLE001 - surfaced as a setup failure
-        _LOGGER.error("Could not start QVCloud LAN bridge: %s", err)
-        raise
+    active_key = entry.data[CONF_STREAM_KEY]
+    options_at_start = dict(entry.options)
 
+    @callback
+    def save_key(key: str) -> None:
+        nonlocal active_key
+        runtime = domain_data.get(entry.entry_id)
+        if (
+            runtime
+            and runtime[DATA_BRIDGE] is bridge
+            and entry.options == options_at_start
+            and entry.data[CONF_STREAM_KEY] == active_key
+        ):
+            active_key = key
+            hass.config_entries.async_update_entry(
+                entry, data={**entry.data, CONF_STREAM_KEY: key}
+            )
+
+    async def options_changed(hass: HomeAssistant, updated: ConfigEntry) -> None:
+        if (
+            updated.options != options_at_start
+            or updated.data[CONF_STREAM_KEY] != active_key
+        ):
+            await hass.config_entries.async_reload(updated.entry_id)
+
+    bridge = QVCloudBridge(
+        bridge_data,
+        local_port,
+        state_changed=lambda: hass.loop.call_soon_threadsafe(
+            async_dispatcher_send, hass, f"{DOMAIN}_stream_{entry.entry_id}"
+        ),
+        key_verified=lambda key: hass.loop.call_soon_threadsafe(save_key, key),
+    )
     domain_data[entry.entry_id] = {DATA_BRIDGE: bridge}
-
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    entry.async_on_unload(entry.add_update_listener(options_changed))
+    bridge.start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
-
-
-async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the entry when options change (e.g. the gate button toggle)."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

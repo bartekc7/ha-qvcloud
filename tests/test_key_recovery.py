@@ -1,0 +1,234 @@
+"""Regressions for first-frame detection and authenticated key recovery."""
+
+import asyncio
+import unittest
+import xml.etree.ElementTree as ET
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+from quii_helper.protocols.tcp.live.session import LanTcpConnectError
+
+from custom_components import qvcloud
+from custom_components.qvcloud import bridge, cloud, config_flow
+
+OLD = "a" * 32
+NEW = "b" * 32
+PROFILE = {
+    "account": "test-account",
+    "password": "test-password",
+    "cloud_client_uuid": "test-client",
+}
+DATA = {
+    "device_id": "test-device",
+    "stream_key": OLD,
+    "auth_code": "test-code",
+    "host": "192.0.2.1",
+    "port": 34567,
+    "channel": 1,
+    "stream_quality": "low",
+}
+
+
+class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.save = Mock()
+        self.state = Mock()
+        self.worker = bridge.QVCloudBridge(
+            {**DATA, "key_recovery": PROFILE}, 0, self.state, self.save
+        )
+
+    def test_silent_connection_recovers_and_only_saves_after_ready(self):
+        attempts = []
+
+        def camera(data, key, status):
+            status("Connected")
+            attempts.append(key)
+            self.save.assert_not_called()
+            session = SimpleNamespace(
+                url="rtsp://localhost/test",
+                ready=key == NEW,
+                stats={"h264": {"access_units": 0}},
+                wait=lambda **kw: self.worker._stop.set(),
+            )
+            return Mock(serve_rtsp=Mock(return_value=nullcontext(session)))
+
+        with (
+            patch.object(bridge, "_camera", camera),
+            patch.object(bridge, "FIRST_FRAME_TIMEOUT", 0),
+            patch.object(bridge, "fetch_stream_key", return_value=NEW) as fetch,
+        ):
+            self.worker._run()
+        self.assertEqual(attempts, [OLD, NEW])
+        self.save.assert_called_once_with(NEW)
+        fetch.assert_called_once_with(PROFILE, DATA["device_id"])
+        self.assertIsNone(self.worker.rtsp_url)
+
+    def test_failed_candidate_preserves_old_key_and_throttles(self):
+        attempts = []
+
+        def reject(key):
+            attempts.append(key)
+            raise bridge.KeyCheckNeeded()
+
+        with (
+            patch.object(bridge, "fetch_stream_key", return_value=NEW) as fetch,
+            patch.object(self.worker, "_serve", side_effect=reject),
+            patch.object(
+                self.worker._stop,
+                "wait",
+                side_effect=lambda *_: self.worker._stop.set(),
+            ),
+        ):
+            self.worker._run()
+        self.assertEqual(attempts, [OLD, NEW])
+        self.assertEqual(self.worker._key, OLD)
+        self.save.assert_not_called()
+        fetch.assert_called_once()
+
+    def test_verified_fresh_key_at_registration_requires_media(self):
+        with (
+            patch.object(
+                bridge.QVCloudBridge,
+                "_serve",
+                side_effect=[bridge.KeyCheckNeeded, None],
+            ) as serve,
+            patch.object(bridge, "fetch_stream_key", return_value=NEW),
+        ):
+            self.assertEqual(bridge.probe_lan_key(DATA, PROFILE), NEW)
+            self.assertEqual([c.args[0] for c in serve.call_args_list], [OLD, NEW])
+
+    def test_healthy_stream_avoids_cloud(self):
+        session = SimpleNamespace(
+            ready=True,
+            url="rtsp://localhost/test",
+            wait=lambda **kw: self.worker._stop.set(),
+        )
+        camera = Mock(serve_rtsp=Mock(return_value=nullcontext(session)))
+        with (
+            patch.object(bridge, "_camera", return_value=camera),
+            patch.object(bridge, "fetch_stream_key") as fetch,
+        ):
+            self.worker._run()
+        fetch.assert_not_called()
+        self.save.assert_not_called()
+
+    def test_missing_account_and_unreachable_host_stay_local(self):
+        with patch.object(bridge, "fetch_stream_key") as fetch:
+            with (
+                patch.object(
+                    self.worker, "_serve", side_effect=LanTcpConnectError("offline")
+                ),
+                patch.object(
+                    self.worker._stop,
+                    "wait",
+                    side_effect=lambda *_: self.worker._stop.set(),
+                ),
+            ):
+                self.worker._run()
+            self.worker = bridge.QVCloudBridge(DATA, 0, self.state, self.save)
+            self.assertIsNone(self.worker._replacement())
+            fetch.assert_not_called()
+
+    def test_cloud_failure_and_unchanged_key_preserve_saved_key(self):
+        for response in (OSError, OLD):
+            with self.subTest(response=response):
+                self.worker._next_lookup = 0
+                with patch.object(
+                    bridge,
+                    "fetch_stream_key",
+                    side_effect=OSError if response is OSError else None,
+                    return_value=response,
+                ):
+                    self.assertIsNone(self.worker._replacement())
+                    self.assertEqual(self.worker._key, OLD)
+                    self.save.assert_not_called()
+
+
+class CloudTests(unittest.TestCase):
+    def test_authenticated_read_for_existing_device(self):
+        login = ET.fromstring("<r><header><session><id>sid</id></session></header></r>")
+        token = ET.fromstring(
+            f"<r><content><dataEncodeKey>{NEW}</dataEncodeKey></content></r>"
+        )
+        with patch.object(cloud, "AuthSession") as auth:
+            exchange = auth.return_value.exchange
+            exchange.side_effect = [login, token]
+            self.assertEqual(cloud.fetch_stream_key(PROFILE, DATA["device_id"]), NEW)
+            requests = [ET.fromstring(call.args[0]) for call in exchange.call_args_list]
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(requests[0].findtext(".//account"), PROFILE["account"])
+        self.assertNotIn(
+            PROFILE["password"], ET.tostring(requests[0], encoding="unicode")
+        )
+        self.assertEqual(requests[1].findtext(".//device-id"), DATA["device_id"])
+        self.assertIn("sid", ET.tostring(requests[1], encoding="unicode"))
+
+    def test_missing_session_does_not_request_key(self):
+        with patch.object(cloud, "AuthSession") as auth:
+            auth.return_value.exchange.return_value = ET.fromstring("<r/>")
+            with self.assertRaises(ValueError):
+                cloud.fetch_stream_key(PROFILE, DATA["device_id"])
+            auth.return_value.exchange.assert_called_once()
+
+
+class EntryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_save_verified_key_without_reload_or_write_after_unload(self):
+        hass = SimpleNamespace(
+            loop=asyncio.get_running_loop(), data={}, config_entries=Mock()
+        )
+        hass.config_entries.async_forward_entry_setups = AsyncMock()
+        hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
+        hass.config_entries.async_reload = AsyncMock()
+        hass.async_add_executor_job = AsyncMock(side_effect=lambda fn: fn())
+        entry = SimpleNamespace(
+            entry_id="entry",
+            data=DATA.copy(),
+            options={},
+            async_on_unload=Mock(),
+            add_update_listener=Mock(),
+        )
+        hass.config_entries.async_update_entry.side_effect = lambda ent, data: setattr(
+            ent, "data", data
+        )
+        with patch.object(qvcloud, "QVCloudBridge") as factory:
+            await qvcloud.async_setup_entry(hass, entry)
+            verified = factory.call_args.kwargs["key_verified"]
+            listener = entry.add_update_listener.call_args.args[0]
+            verified(NEW)
+            await asyncio.sleep(0)
+            self.assertEqual(entry.data["stream_key"], NEW)
+            await listener(hass, entry)
+            hass.config_entries.async_reload.assert_not_awaited()
+            entry.options = {"host": "192.0.2.2"}
+            await listener(hass, entry)
+            hass.config_entries.async_reload.assert_awaited_once()
+            await qvcloud.async_unload_entry(hass, entry)
+            verified(OLD)
+            await asyncio.sleep(0)
+            self.assertEqual(entry.data["stream_key"], NEW)
+
+    async def test_legacy_entry_can_enable_and_remove_recovery(self):
+        entry = SimpleNamespace(data=DATA, options={})
+        flow = config_flow.QVCloudOptionsFlow(entry)
+        settings = {
+            "host": DATA["host"],
+            "enable_key_recovery": True,
+            "enable_gate_button": False,
+        }
+        with (
+            patch.object(flow, "async_show_form", side_effect=lambda **kw: kw),
+            patch.object(flow, "async_create_entry", side_effect=lambda **kw: kw),
+        ):
+            form = await flow.async_step_init(settings)
+            self.assertEqual(form["step_id"], "recovery")
+            result = await flow.async_step_recovery(PROFILE)
+            self.assertEqual(result["data"]["key_recovery"], PROFILE)
+            entry.options = result["data"]
+            await flow.async_step_init(settings)
+            again = await flow.async_step_recovery({**PROFILE, "password": ""})
+            self.assertEqual(again["data"]["key_recovery"], PROFILE)
+            disabled = await flow.async_step_init(
+                {**settings, "enable_key_recovery": False}
+            )
+            self.assertNotIn("key_recovery", disabled["data"])
