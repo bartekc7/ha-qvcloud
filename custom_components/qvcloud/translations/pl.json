@@ -14,34 +14,55 @@
           "device_id": "ID urządzenia",
           "stream_key": "Klucz strumienia",
           "auth_code": "Kod autoryzacji",
-          "host": "Adres IP monitora/kamery",
-          "port": "Port strumienia LAN",
-          "channel": "Kanał",
-          "stream_quality": "Jakość strumienia"
+          "host": "Adres IP monitora/kamery"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Ustawienia zaawansowane",
+            "data": {
+              "port": "Port strumienia LAN",
+              "channel": "Kanał",
+              "stream_quality": "Jakość strumienia"
+            }
+          }
         }
       },
       "register": {
         "title": "QVCloud: rejestracja urządzenia",
-        "description": "Ten krok łączy się raz z chmurą producenta, używając tylko PIN-u administratora urządzenia (nie prawdziwego logowania z aplikacji), żeby zarejestrować nowe konto techniczne i pobrać ID urządzenia / klucz / kod autoryzacji do dalszego użytku tylko w sieci lokalnej. Pola OEM/app są wypełnione wartościami znalezionymi na monitorze VIDOS M11W-X; zmień je, jeśli masz inne urządzenie na platformie Qualvision.",
+        "description": "Ten krok łączy się raz z chmurą producenta, używając tylko PIN-u administratora urządzenia, żeby zarejestrować konto techniczne i pobrać klucz do pracy w sieci lokalnej. Ustawienia zaawansowane (OEM/app) są wypełnione wartościami dla VIDOS M11W-X; zmień je tylko dla innego urządzenia na platformie Qualvision.",
         "data": {
           "device_id": "ID urządzenia/użytkownika (widoczne na urządzeniu, np. w kodzie QR ustawień Wi-Fi)",
-          "device_pin": "PIN administratora urządzenia",
-          "device_name": "Nazwa, pod jaką zarejestrować tego klienta",
-          "cloud_client_uuid": "UUID klienta (zostaw puste, żeby wygenerować)",
-          "cloud_auth_url": "Adres URL autoryzacji chmury",
-          "camera_oem": "Kod OEM",
-          "camera_app_id": "ID aplikacji",
-          "camera_client_type": "Typ klienta"
+          "device_pin": "PIN administratora urządzenia"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Ustawienia zaawansowane",
+            "data": {
+              "device_name": "Nazwa, pod jaką zarejestrować tego klienta",
+              "cloud_client_uuid": "UUID klienta (zostaw puste, żeby wygenerować)",
+              "cloud_auth_url": "Adres URL autoryzacji chmury",
+              "camera_oem": "Kod OEM",
+              "camera_app_id": "ID aplikacji",
+              "camera_client_type": "Typ klienta"
+            }
+          }
         }
       },
       "lan_after_register": {
         "title": "QVCloud: połączenie LAN",
         "description": "Rejestracja urządzenia powiodła się. Teraz podaj ustawienia sieci lokalnej kamery.",
         "data": {
-          "host": "Adres IP monitora/kamery",
-          "port": "Port strumienia LAN",
-          "channel": "Kanał",
-          "stream_quality": "Jakość strumienia"
+          "host": "Adres IP monitora/kamery"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Ustawienia zaawansowane",
+            "data": {
+              "port": "Port strumienia LAN",
+              "channel": "Kanał",
+              "stream_quality": "Jakość strumienia"
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,14 +88,21 @@
         "description": "Tu zmienisz adres IP/port urządzenia w sieci lokalnej, jeśli się zmieni, bez przechodzenia całej konfiguracji od nowa. Przycisk furtki (opcjonalny): potwierdzony fizycznie tylko na jednym monitorze VIDOS M11W-X (kanał 1, zamek 1). Włączenie na innym urządzeniu lub kanale jest niepotwierdzone i może nie zadziałać albo zadziałać nieprzewidywalnie. Włączenie zapisuje PIN administratora urządzenia w Home Assistant, potrzebny przy każdym wywołaniu.",
         "data": {
           "host": "Adres IP monitora/kamery",
-          "port": "Port strumienia LAN",
-          "channel": "Kanał",
-          "stream_quality": "Jakość strumienia",
-          "enable_audio": "Dołącz dźwięk do strumienia (potwierdzone na VIDOS M11W-X; eksperymentalne na innych urządzeniach)",
           "enable_gate_button": "Włącz przycisk otwierania furtki/zamka",
           "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)",
           "gate_channel": "Przycisk furtki: numer drzwi/kanału",
           "gate_lock_number": "Przycisk furtki: numer zamka"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Ustawienia zaawansowane",
+            "data": {
+              "port": "Port strumienia LAN",
+              "channel": "Kanał",
+              "stream_quality": "Jakość strumienia",
+              "enable_audio": "Dołącz dźwięk do strumienia (potwierdzone na VIDOS M11W-X; eksperymentalne na innych urządzeniach)"
+            }
+          }
         }
       },
       "recovery": {

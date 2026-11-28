@@ -9,7 +9,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.data_entry_flow import FlowResult, section
 from homeassistant.helpers import selector
 
 from .bridge import probe_lan_key
@@ -52,12 +52,32 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+ADVANCED = "advanced"
+
+
+def _advanced(fields: dict) -> dict:
+    """Wrap rarely changed fields in a collapsed "Advanced" section."""
+    return {
+        vol.Required(ADVANCED, default={}): section(vol.Schema(fields), {"collapsed": True})
+    }
+
+
+def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
+    flat = {k: v for k, v in user_input.items() if k != ADVANCED}
+    flat.update(user_input.get(ADVANCED, {}))
+    return flat
+
+
 LAN_SCHEMA_FIELDS = {
     vol.Required(CONF_HOST): str,
-    vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
-    vol.Required(CONF_CHANNEL, default=DEFAULT_CHANNEL): int,
-    vol.Required(CONF_STREAM_QUALITY, default=DEFAULT_STREAM_QUALITY): vol.In(
-        [STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]
+    **_advanced(
+        {
+            vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
+            vol.Required(CONF_CHANNEL, default=DEFAULT_CHANNEL): int,
+            vol.Required(CONF_STREAM_QUALITY, default=DEFAULT_STREAM_QUALITY): vol.In(
+                [STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]
+            ),
+        }
     ),
 }
 
@@ -100,6 +120,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             await self.async_set_unique_id(user_input[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
             try:
@@ -131,6 +152,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             client_uuid = user_input.get(CONF_CLOUD_CLIENT_UUID) or uuid.uuid4().hex
             register_input = {**user_input, CONF_CLOUD_CLIENT_UUID: client_uuid}
             try:
@@ -152,14 +174,22 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_DEVICE_ID): str,
                 vol.Required(CONF_DEVICE_PIN): PASSWORD,
-                vol.Optional(CONF_DEVICE_NAME, default=DEFAULT_DEVICE_NAME): str,
-                vol.Optional(CONF_CLOUD_CLIENT_UUID, default=""): str,
-                vol.Required(CONF_CLOUD_AUTH_URL, default=DEFAULT_CLOUD_AUTH_URL): str,
-                vol.Required(CONF_CAMERA_OEM, default=DEFAULT_CAMERA_OEM): str,
-                vol.Required(CONF_CAMERA_APP_ID, default=DEFAULT_CAMERA_APP_ID): int,
-                vol.Required(
-                    CONF_CAMERA_CLIENT_TYPE, default=DEFAULT_CAMERA_CLIENT_TYPE
-                ): int,
+                **_advanced(
+                    {
+                        vol.Optional(CONF_DEVICE_NAME, default=DEFAULT_DEVICE_NAME): str,
+                        vol.Optional(CONF_CLOUD_CLIENT_UUID, default=""): str,
+                        vol.Required(
+                            CONF_CLOUD_AUTH_URL, default=DEFAULT_CLOUD_AUTH_URL
+                        ): str,
+                        vol.Required(CONF_CAMERA_OEM, default=DEFAULT_CAMERA_OEM): str,
+                        vol.Required(
+                            CONF_CAMERA_APP_ID, default=DEFAULT_CAMERA_APP_ID
+                        ): int,
+                        vol.Required(
+                            CONF_CAMERA_CLIENT_TYPE, default=DEFAULT_CAMERA_CLIENT_TYPE
+                        ): int,
+                    }
+                ),
             }
         )
         return self.async_show_form(
@@ -171,6 +201,7 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             entry_data = {**self._registration_result, **user_input}
             await self.async_set_unique_id(entry_data[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
@@ -233,6 +264,7 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             if user_input.get(CONF_ENABLE_GATE_BUTTON) and not user_input.get(
                 CONF_DEVICE_PIN
             ):
@@ -255,30 +287,34 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                     CONF_HOST,
                     default=current_options.get(CONF_HOST, current_data[CONF_HOST]),
                 ): str,
-                vol.Required(
-                    CONF_PORT,
-                    default=current_options.get(
-                        CONF_PORT, current_data.get(CONF_PORT, DEFAULT_PORT)
-                    ),
-                ): int,
-                vol.Required(
-                    CONF_CHANNEL,
-                    default=current_options.get(
-                        CONF_CHANNEL,
-                        current_data.get(CONF_CHANNEL, DEFAULT_CHANNEL),
-                    ),
-                ): int,
-                vol.Required(
-                    CONF_STREAM_QUALITY,
-                    default=current_options.get(
-                        CONF_STREAM_QUALITY,
-                        current_data.get(CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY),
-                    ),
-                ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
-                vol.Required(
-                    CONF_ENABLE_AUDIO,
-                    default=current_options.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO),
-                ): bool,
+                **_advanced(
+                    {
+                        vol.Required(
+                            CONF_PORT,
+                            default=current_options.get(
+                                CONF_PORT, current_data.get(CONF_PORT, DEFAULT_PORT)
+                            ),
+                        ): int,
+                        vol.Required(
+                            CONF_CHANNEL,
+                            default=current_options.get(
+                                CONF_CHANNEL,
+                                current_data.get(CONF_CHANNEL, DEFAULT_CHANNEL),
+                            ),
+                        ): int,
+                        vol.Required(
+                            CONF_STREAM_QUALITY,
+                            default=current_options.get(
+                                CONF_STREAM_QUALITY,
+                                current_data.get(CONF_STREAM_QUALITY, DEFAULT_STREAM_QUALITY),
+                            ),
+                        ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
+                        vol.Required(
+                            CONF_ENABLE_AUDIO,
+                            default=current_options.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO),
+                        ): bool,
+                    }
+                ),
                 vol.Required(
                     CONF_ENABLE_GATE_BUTTON,
                     default=current_options.get(CONF_ENABLE_GATE_BUTTON, False),

@@ -14,34 +14,55 @@
           "device_id": "Device ID",
           "stream_key": "Stream key",
           "auth_code": "Auth code",
-          "host": "Camera/monitor IP address",
-          "port": "LAN stream port",
-          "channel": "Channel",
-          "stream_quality": "Stream quality"
+          "host": "Camera/monitor IP address"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "port": "LAN stream port",
+              "channel": "Channel",
+              "stream_quality": "Stream quality"
+            }
+          }
         }
       },
       "register": {
         "title": "QVCloud: register this device",
-        "description": "This step contacts the vendor cloud once, using only the device's own admin PIN (not a vendor-app login), to register a new technical account and obtain a device id / stream key / auth code for LAN-only use afterwards. The OEM/app fields are pre-filled with values found on a VIDOS M11W-X monitor; change them if your device uses a different Qualvision-OEM app.",
+        "description": "This step contacts the vendor cloud once, using only the device's admin PIN, to register a technical account and fetch the key for LAN-only use. Advanced settings (OEM/app) are prefilled for a VIDOS M11W-X; change them only for another Qualvision-platform device.",
         "data": {
           "device_id": "Device/user ID (shown on the device, e.g. in its Wi-Fi QR settings)",
-          "device_pin": "Device admin PIN",
-          "device_name": "Name to register this client as",
-          "cloud_client_uuid": "Client UUID (leave empty to generate one)",
-          "cloud_auth_url": "Cloud auth URL",
-          "camera_oem": "OEM code",
-          "camera_app_id": "App ID",
-          "camera_client_type": "Client type"
+          "device_pin": "Device admin PIN"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "device_name": "Name to register this client as",
+              "cloud_client_uuid": "Client UUID (leave empty to generate one)",
+              "cloud_auth_url": "Cloud auth URL",
+              "camera_oem": "OEM code",
+              "camera_app_id": "App ID",
+              "camera_client_type": "Client type"
+            }
+          }
         }
       },
       "lan_after_register": {
         "title": "QVCloud: LAN connection",
         "description": "Registration succeeded. Now enter the camera's local network settings.",
         "data": {
-          "host": "Camera/monitor IP address",
-          "port": "LAN stream port",
-          "channel": "Channel",
-          "stream_quality": "Stream quality"
+          "host": "Camera/monitor IP address"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "port": "LAN stream port",
+              "channel": "Channel",
+              "stream_quality": "Stream quality"
+            }
+          }
         }
       },
       "reconfigure": {
@@ -67,14 +88,21 @@
         "description": "Change the device's LAN address/port here if it gets a new IP, without re-running setup. Optional gate button: confirmed physically working only on one VIDOS M11W-X monitor (channel 1, lock 1). Enabling it on another device or channel is unconfirmed and may do nothing, or something unexpected. Enabling it stores the device's admin PIN in Home Assistant, needed on every call.",
         "data": {
           "host": "Camera/monitor IP address",
-          "port": "LAN stream port",
-          "channel": "Channel",
-          "stream_quality": "Stream quality",
-          "enable_audio": "Include audio in the stream (confirmed on VIDOS M11W-X; experimental on other devices)",
           "enable_gate_button": "Enable the gate/door-unlock button",
           "device_pin": "Device admin PIN (required if the button is enabled)",
           "gate_channel": "Gate button: door/channel number",
           "gate_lock_number": "Gate button: lock number"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "port": "LAN stream port",
+              "channel": "Channel",
+              "stream_quality": "Stream quality",
+              "enable_audio": "Include audio in the stream (confirmed on VIDOS M11W-X; experimental on other devices)"
+            }
+          }
         }
       },
       "recovery": {

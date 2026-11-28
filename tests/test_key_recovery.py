@@ -216,13 +216,18 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
             form = await flow.async_step_init()
             fields = {str(k) for k in form["data_schema"].schema}
             self.assertNotIn("enable_key_recovery", fields)
-            self.assertTrue(form["data_schema"]({"host": "192.0.2.1"})["enable_audio"])
+            self.assertNotIn("port", fields)
+            shown = form["data_schema"]({"host": "192.0.2.1"})
+            flat = config_flow._flatten(shown)
+            self.assertTrue(flat["enable_audio"])
+            self.assertEqual(flat["port"], 34567)
             await flow.async_step_recovery()
         with patch.object(cfg, "async_show_form", side_effect=lambda **kw: kw):
             await cfg.async_step_register()
             await cfg.async_step_manual()
             lan = await cfg.async_step_lan_after_register()
-            self.assertEqual(lan["data_schema"]({"host": "192.0.2.1"})["stream_quality"], "high")
+            lan_input = lan["data_schema"]({"host": "192.0.2.1"})
+            self.assertEqual(lan_input["advanced"]["stream_quality"], "high")
 
     async def test_legacy_entry_is_asked_for_account_once(self):
         entry = SimpleNamespace(data=DATA, options={})
