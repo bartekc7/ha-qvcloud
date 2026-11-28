@@ -1,4 +1,4 @@
-"""Set up LAN playback and optional recovery credentials for QVCloud."""
+"""Set up LAN playback and stream-key recovery credentials for QVCloud."""
 
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ from .const import (
     CONF_DEVICE_PIN,
     CONF_ENABLE_AUDIO,
     CONF_ENABLE_GATE_BUTTON,
-    CONF_ENABLE_RECOVERY,
     CONF_GATE_CHANNEL,
     CONF_GATE_LOCK_NUMBER,
     CONF_HOST,
@@ -41,6 +40,7 @@ from .const import (
     DEFAULT_CHANNEL,
     DEFAULT_CLOUD_AUTH_URL,
     DEFAULT_DEVICE_NAME,
+    DEFAULT_ENABLE_AUDIO,
     DEFAULT_GATE_CHANNEL,
     DEFAULT_GATE_LOCK_NUMBER,
     DEFAULT_PORT,
@@ -152,7 +152,6 @@ class QVCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_DEVICE_ID): str,
                 vol.Required(CONF_DEVICE_PIN): PASSWORD,
-                vol.Optional(CONF_ENABLE_RECOVERY, default=False): bool,
                 vol.Optional(CONF_DEVICE_NAME, default=DEFAULT_DEVICE_NAME): str,
                 vol.Optional(CONF_CLOUD_CLIENT_UUID, default=""): str,
                 vol.Required(CONF_CLOUD_AUTH_URL, default=DEFAULT_CLOUD_AUTH_URL): str,
@@ -240,9 +239,13 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                 errors["base"] = "gate_button_needs_pin"
             else:
                 self._pending_options = dict(user_input)
-                if self._pending_options.pop(CONF_ENABLE_RECOVERY, False):
+                profile = self._config_entry.options.get(CONF_KEY_RECOVERY)
+                if not profile:
                     return await self.async_step_recovery()
-                return self.async_create_entry(title="", data=self._pending_options)
+                return self.async_create_entry(
+                    title="",
+                    data={**self._pending_options, CONF_KEY_RECOVERY: profile},
+                )
 
         current_data = self._config_entry.data
         current_options = self._config_entry.options
@@ -273,12 +276,11 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
                     ),
                 ): vol.In([STREAM_QUALITY_HIGH, STREAM_QUALITY_LOW]),
                 vol.Required(
-                    CONF_ENABLE_RECOVERY,
-                    default=bool(current_options.get(CONF_KEY_RECOVERY)),
+                                    default=bool(current_options.get(CONF_KEY_RECOVERY)),
                 ): bool,
                 vol.Required(
                     CONF_ENABLE_AUDIO,
-                    default=current_options.get(CONF_ENABLE_AUDIO, False),
+                    default=current_options.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO),
                 ): bool,
                 vol.Required(
                     CONF_ENABLE_GATE_BUTTON,
@@ -305,23 +307,22 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
     async def async_step_recovery(self, user_input=None) -> FlowResult:
-        """Attach an already registered technical account; no new registration."""
-        previous = self._config_entry.options.get(CONF_KEY_RECOVERY, {})
+        """Attach an already registered technical account; no new registration.
+
+        Shown only while the entry has no account yet. Leaving the account
+        empty saves the other options without key recovery.
+        """
         errors = {}
         if user_input is not None:
-            profile = {**previous, **user_input}
-            if not user_input.get("password"):
-                profile["password"] = (
-                    previous.get("password")
-                    if user_input["account"] == previous.get("account")
-                    else None
-                )
-            if profile["password"]:
+            account = (user_input.get("account") or "").strip()
+            if not account:
+                return self.async_create_entry(title="", data=self._pending_options)
+            if user_input.get("password") and user_input.get(CONF_CLOUD_CLIENT_UUID):
                 return self.async_create_entry(
                     title="",
                     data={
                         **self._pending_options,
-                        CONF_KEY_RECOVERY: profile,
+                        CONF_KEY_RECOVERY: {**user_input, "account": account},
                     },
                 )
             errors["base"] = "recovery_password_required"
@@ -330,14 +331,9 @@ class QVCloudOptionsFlow(config_entries.OptionsFlow):
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        "account", default=previous.get("account", "")
-                    ): vol.All(str, vol.Length(min=1)),
+                    vol.Optional("account", default=""): str,
                     vol.Optional("password"): PASSWORD,
-                    vol.Required(
-                        CONF_CLOUD_CLIENT_UUID,
-                        default=previous.get(CONF_CLOUD_CLIENT_UUID, ""),
-                    ): vol.All(str, vol.Length(min=1)),
+                    vol.Optional(CONF_CLOUD_CLIENT_UUID, default=""): str,
                 }
             ),
         )
@@ -412,14 +408,11 @@ def _register_device(data: dict) -> dict[str, Any]:
     if len((stream_key or "").encode("utf-8")) != 32:
         raise RuntimeError("Unexpected stream key format; not retrying")
 
-    credentials = {
+    return {
         "device_id": device_id,
         "stream_key": stream_key,
         "auth_code": auth_code,
-    }
-
-    if data.get(CONF_ENABLE_RECOVERY):
-        credentials[CONF_KEY_RECOVERY] = {
+        CONF_KEY_RECOVERY: {
             "account": account,
             "password": account_password,
             CONF_CLOUD_CLIENT_UUID: client_uuid,
@@ -427,5 +420,5 @@ def _register_device(data: dict) -> dict[str, Any]:
             CONF_CAMERA_OEM: oem,
             CONF_CAMERA_APP_ID: app_id,
             CONF_CAMERA_CLIENT_TYPE: client_type,
-        }
-    return credentials
+        },
+    }

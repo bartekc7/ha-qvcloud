@@ -14,7 +14,6 @@ CONF_STREAM_QUALITY = "stream_quality"
 CONF_LOCAL_RTSP_PORT = "local_rtsp_port"
 
 CONF_KEY_RECOVERY = "key_recovery"
-CONF_ENABLE_RECOVERY = "enable_key_recovery"
 
 # Vendor identity and registration settings.
 # This is the device's own "no-login free register" flow: it needs only
@@ -35,9 +34,8 @@ CONF_ENABLE_GATE_BUTTON = "enable_gate_button"
 CONF_GATE_CHANNEL = "gate_channel"
 CONF_GATE_LOCK_NUMBER = "gate_lock_number"
 
-# Audio in the RTSP stream, opt-in via options (off by default). The
-# underlying library's G.711 audio support is experimental and untested on
-# VIDOS hardware - see README.md.
+# Audio in the RTSP stream (G.711), on by default; confirmed on a VIDOS
+# M11W-X. Can be turned off in options.
 CONF_ENABLE_AUDIO = "enable_audio"
 
 STREAM_QUALITY_HIGH = "high"
@@ -45,7 +43,8 @@ STREAM_QUALITY_LOW = "low"
 
 DEFAULT_PORT = 34567
 DEFAULT_CHANNEL = 1
-DEFAULT_STREAM_QUALITY = STREAM_QUALITY_LOW
+DEFAULT_STREAM_QUALITY = STREAM_QUALITY_HIGH
+DEFAULT_ENABLE_AUDIO = True
 DEFAULT_LOCAL_RTSP_BASE_PORT = 8554
 
 # Defaults observed on a VIDOS M11W-X monitor (Qualvision OEM "G0108").

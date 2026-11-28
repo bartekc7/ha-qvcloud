@@ -31,8 +31,7 @@
           "cloud_auth_url": "Cloud auth URL",
           "camera_oem": "OEM code",
           "camera_app_id": "App ID",
-          "camera_client_type": "Client type",
-          "enable_key_recovery": "Save the technical account for automatic stream-key recovery"
+          "camera_client_type": "Client type"
         }
       },
       "lan_after_register": {
@@ -75,13 +74,12 @@
           "enable_gate_button": "Enable the gate/door-unlock button",
           "device_pin": "Device admin PIN (required if the button is enabled)",
           "gate_channel": "Gate button: door/channel number",
-          "gate_lock_number": "Gate button: lock number",
-          "enable_key_recovery": "Recover rotated stream keys using an existing technical account"
+          "gate_lock_number": "Gate button: lock number"
         }
       },
       "recovery": {
         "title": "Stream-key recovery account",
-        "description": "Use account, password and client_uuid from this monitor’s registration record. HA stores them locally for use after a LAN session failure. A blank password keeps the saved password. Disabling recovery removes the account from the entry options.",
+        "description": "This entry has no technical account yet, so HA cannot recover a rotated stream key on its own. Enter account, password and client_uuid from this monitor's registration record (HA stores them locally and uses them only after a failed LAN session). Leave the account empty to skip.",
         "data": {
           "account": "Technical account",
           "password": "Technical account password",
@@ -91,7 +89,7 @@
     },
     "error": {
       "gate_button_needs_pin": "Enter the device admin PIN to enable the gate button.",
-      "recovery_password_required": "Enter the password for this technical account."
+      "recovery_password_required": "Enter the password and client UUID for this technical account."
     }
   }
 }

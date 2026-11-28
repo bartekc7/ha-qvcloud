@@ -25,6 +25,7 @@ from .const import (
     CONF_PORT,
     CONF_STREAM_KEY,
     CONF_STREAM_QUALITY,
+    DEFAULT_ENABLE_AUDIO,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -111,7 +112,7 @@ class QVCloudBridge:
                 host="127.0.0.1",
                 port=self.port,
                 reconnect=True,
-                audio=bool(self.data.get(CONF_ENABLE_AUDIO)),
+                audio=bool(self.data.get(CONF_ENABLE_AUDIO, DEFAULT_ENABLE_AUDIO)),
             ) as session:
                 deadline = time.monotonic() + FIRST_FRAME_TIMEOUT
                 while not self._stop.is_set():

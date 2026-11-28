@@ -208,27 +208,22 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
             self.assertEqual(entry.data["stream_key"], NEW)
 
-    async def test_legacy_entry_can_enable_and_remove_recovery(self):
+    async def test_legacy_entry_is_asked_for_account_once(self):
         entry = SimpleNamespace(data=DATA, options={})
         flow = config_flow.QVCloudOptionsFlow(entry)
-        settings = {
-            "host": DATA["host"],
-            "enable_key_recovery": True,
-            "enable_gate_button": False,
-        }
+        settings = {"host": DATA["host"], "enable_gate_button": False}
         with (
             patch.object(flow, "async_show_form", side_effect=lambda **kw: kw),
             patch.object(flow, "async_create_entry", side_effect=lambda **kw: kw),
         ):
             form = await flow.async_step_init(settings)
             self.assertEqual(form["step_id"], "recovery")
+            skipped = await flow.async_step_recovery({"account": ""})
+            self.assertNotIn("key_recovery", skipped["data"])
+            incomplete = await flow.async_step_recovery({"account": "x"})
+            self.assertEqual(incomplete["errors"], {"base": "recovery_password_required"})
             result = await flow.async_step_recovery(PROFILE)
             self.assertEqual(result["data"]["key_recovery"], PROFILE)
             entry.options = result["data"]
-            await flow.async_step_init(settings)
-            again = await flow.async_step_recovery({**PROFILE, "password": ""})
-            self.assertEqual(again["data"]["key_recovery"], PROFILE)
-            disabled = await flow.async_step_init(
-                {**settings, "enable_key_recovery": False}
-            )
-            self.assertNotIn("key_recovery", disabled["data"])
+            kept = await flow.async_step_init(settings)
+            self.assertEqual(kept["data"]["key_recovery"], PROFILE)

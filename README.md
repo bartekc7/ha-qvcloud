@@ -39,17 +39,16 @@ If any of this is a problem for your use case, do not install it.
   the [`quii-helper`](https://github.com/xaer981/quii-helper) Python
   library, and republishes it as a local RTSP stream that Home Assistant's
   built-in `camera`/`stream` support consumes directly.
-- Video stays on the LAN. You can optionally enable authenticated cloud lookups to recover a rotated stream key.
+- Video stays on the LAN. The vendor cloud is contacted again only to recover a stream key after the monitor rotates it (see [Rotated stream key](#rotated-stream-key)).
 
 ## What it does not do
 
 - No driveway or garage gate control — only an optional door/pedestrian-gate
   lock button, off by default (see
   [Setup](#optional-gate-door-unlock-button)).
-- Audio is optional and off by default (see
-  [Optional audio](#optional-audio)) — confirmed working on one VIDOS
-  M11W-X; the underlying library still documents its G.711 support as
-  experimental.
+- Audio is on by default and can be turned off (see [Audio](#audio)) —
+  confirmed working on one VIDOS M11W-X; the underlying library still
+  documents its G.711 support as experimental.
 - No doorbell/call-event sensor yet, and likely none that's a real push
   notification — see [Roadmap](#roadmap) for why.
 - No two-way talk yet.
@@ -100,7 +99,7 @@ for how this was reverse-engineered, and `quii-helper`'s
 [setup docs](https://github.com/xaer981/quii-helper/blob/main/docs/setup.md)).
 
 This step contacts the vendor's cloud **exactly once**, to obtain the same
-kind of credentials as path A. Later cloud key lookups require enabling stream-key recovery. It does not retry
+kind of credentials as path A. Later cloud lookups happen only for stream-key recovery. It does not retry
 automatically on failure, since retrying after an ambiguous result could
 register an unwanted extra account on the device.
 
@@ -110,19 +109,20 @@ instead of leaving a broken camera entity behind.
 
 ### Rotated stream key
 
-In **Configure**, enable **Recover rotated stream keys** to let HA log in to
-the vendor service after a rejected LAN session or a connection that produces
-no video for 45 seconds. Enter the existing technical account's `account`,
-`password` and `client_uuid` from the private registration record. For a new
-registration in HA, select **Save the technical account** during setup to
-configure recovery in one step. HA stores this account in the entry's options.
-Turning recovery off removes it from those options.
+The monitor can change (rotate) its stream key; the old key then still logs
+in on the LAN but yields no decodable video. Stream-key recovery is always
+on: after a rejected LAN session or a connection that produces no video for
+45 seconds, HA logs in to the vendor service with the entry's existing
+technical account and fetches the current key.
 
-Existing entries keep their current key and local-only behavior until you opt
-in. Earlier versions did not retain the account generated during registration.
-If you only have a current stream key, choose **Reconfigure** in the entry menu
-to replace the key locally. Back up Home Assistant before updating. Keep the
-private registration record and backups private.
+A registration made in HA saves its technical account automatically (in
+the entry's options). Entries created with manually entered credentials, or
+by earlier versions, have no account yet: the next time you open
+**Configure**, HA asks for `account`, `password` and `client_uuid` from the
+private registration record (leave the account empty to skip). If you only
+have a current stream key, choose **Reconfigure** in the entry menu to
+replace the key locally. Keep the private registration record and backups
+private.
 
 A failed lookup leaves the saved key in use. A different key is tried in RAM
 and saved only after a playable LAN stream appears. Lookups are limited to one
@@ -153,9 +153,9 @@ device accepting the command does not confirm the lock actually moved,
 and blindly repeating an unconfirmed command could have unexpected
 effects on the gate.
 
-## Optional audio
+## Audio
 
-Options → **"Include audio in the stream"**, off by default. This turns on
+Options → **"Include audio in the stream"**, on by default. This turns on
 the underlying library's G.711 audio support in the same RTSP stream.
 Confirmed working on one VIDOS M11W-X (2026-11-28); the library itself
 still documents this support as experimental, so other Qualvision-OEM

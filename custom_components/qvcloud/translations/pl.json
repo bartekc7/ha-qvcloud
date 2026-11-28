@@ -31,8 +31,7 @@
           "cloud_auth_url": "Adres URL autoryzacji chmury",
           "camera_oem": "Kod OEM",
           "camera_app_id": "ID aplikacji",
-          "camera_client_type": "Typ klienta",
-          "enable_key_recovery": "Zachowaj konto techniczne do automatycznego odnawiania klucza"
+          "camera_client_type": "Typ klienta"
         }
       },
       "lan_after_register": {
@@ -75,13 +74,12 @@
           "enable_gate_button": "Włącz przycisk otwierania furtki/zamka",
           "device_pin": "PIN administratora urządzenia (wymagany, jeśli przycisk włączony)",
           "gate_channel": "Przycisk furtki: numer drzwi/kanału",
-          "gate_lock_number": "Przycisk furtki: numer zamka",
-          "enable_key_recovery": "Odnawiaj klucz strumienia przez istniejące konto techniczne"
+          "gate_lock_number": "Przycisk furtki: numer zamka"
         }
       },
       "recovery": {
         "title": "Konto do odnawiania klucza",
-        "description": "Użyj wartości account, password i client_uuid z zapisu rejestracji tego monitora. HA zapisze je lokalnie i użyje po błędzie sesji LAN. Pozostaw puste hasło, aby zachować zapisane. Wyłączenie odnawiania usunie dane konta z opcji wpisu.",
+        "description": "Ten wpis nie ma jeszcze konta technicznego, więc HA nie odnowi sam zmienionego klucza strumienia. Podaj account, password i client_uuid z zapisu rejestracji tego monitora (HA zapisze je lokalnie i użyje tylko po nieudanej sesji LAN). Zostaw konto puste, aby pominąć.",
         "data": {
           "account": "Konto techniczne",
           "password": "Hasło konta technicznego",
@@ -91,7 +89,7 @@
     },
     "error": {
       "gate_button_needs_pin": "Podaj PIN administratora urządzenia, żeby włączyć przycisk furtki.",
-      "recovery_password_required": "Podaj hasło tego konta technicznego."
+      "recovery_password_required": "Podaj hasło i UUID klienta tego konta technicznego."
     }
   }
 }
