@@ -1,6 +1,9 @@
 """Camera platform for QVCloud (Qualvision / VIDOS LAN)."""
 from __future__ import annotations
 
+import asyncio
+import logging
+
 from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera as CameraEntity
 from homeassistant.components.camera import CameraEntityFeature
@@ -11,6 +14,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .bridge import QVCloudBridge
 from .const import CONF_DEVICE_ID, CONF_HOST, DATA_BRIDGE, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -47,6 +52,10 @@ class QVCloudCamera(CameraEntity):
             model="VIDOS / Qualvision LAN camera",
             configuration_url=f"http://{entry.options.get(CONF_HOST, entry.data[CONF_HOST])}",
         )
+        # Serializes snapshot grabs so a slow/stalled LAN read never overlaps
+        # with another one for this same entity (dashboard thumbnails and
+        # area/history cards can all request a snapshot at once).
+        self._image_lock = asyncio.Lock()
 
     async def stream_source(self) -> str | None:
         """Return the local RTSP URL produced by the background bridge."""
@@ -63,9 +72,21 @@ class QVCloudCamera(CameraEntity):
         """
         if self._bridge.rtsp_url is None:
             return None
-        return await ffmpeg.async_get_image(
-            self.hass, self._bridge.rtsp_url, width=width, height=height
-        )
+        async with self._image_lock:
+            # Re-check: the bridge may have gone down while we waited for
+            # the lock (e.g. a concurrent grab was mid-reconnect-stall).
+            if self._bridge.rtsp_url is None:
+                return None
+            try:
+                return await ffmpeg.async_get_image(
+                    self.hass, self._bridge.rtsp_url, width=width, height=height
+                )
+            except Exception:  # noqa: BLE001 - never 500 the dashboard
+                _LOGGER.warning(
+                    "QVCloud snapshot grab failed (LAN stream likely stalled)",
+                    exc_info=True,
+                )
+                return None
 
     @property
     def available(self) -> bool:
