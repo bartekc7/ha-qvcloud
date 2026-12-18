@@ -1,3 +1,4 @@
 # Zależności potrzebne do uruchomienia testów (scripts/check.sh, CI)
-homeassistant
+# Wersja HA przypięta, bo nowsze wymagają innego Pythona niż w CI (3.13); podbij razem z wersją Pythona w check.yml.
+homeassistant==2026.2.3
 quii-helper==0.9.0
