@@ -1,0 +1,3 @@
+# Zależności potrzebne do uruchomienia testów (scripts/check.sh, CI)
+homeassistant
+quii-helper==0.9.0
