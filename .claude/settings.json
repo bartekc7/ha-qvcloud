@@ -14,7 +14,43 @@
       "Edit(/.claude/settings*.json)",
       "Edit(/scripts/check.sh)",
       "Edit(/tests/acceptance/**)",
-      "Edit(/.github/**)"
+      "Edit(/.github/**)",
+      "Read(/secrets.yaml)",
+      "Read(/secrets.yml)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(**/credentials*.json)",
+      "Read(**/*token*.json)",
+      "Read(/.storage/**)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/skills/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_private_data.py\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.py\"",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
